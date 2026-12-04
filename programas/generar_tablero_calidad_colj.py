@@ -1952,13 +1952,9 @@ function pintarPanorama() {
     {v: r.sesiones_formulario, rot: 'Sesiones realizadas',
      glosa: r.ordinarias + ' ordinarias y ' + r.extraordinarias +
             ' extraordinarias en las 20 localidades.'},
-    {v: r.actas, rot: 'Sesiones con acta',
-     glosa: 'De ' + r.sesiones_formulario + ' reportadas al formulario.'},
     {v: r.al_dia_sesiones + ' de 20', rot: 'Localidades al día en sesiones',
      glosa: 'Hicieron las ' + r.ordinarias_exigidas +
-            ' sesiones ordinarias que se esperan al corte.'},
-    {v: r.sin_pendientes + ' de 20', rot: 'Localidades sin nada pendiente',
-     glosa: 'Sesionaron, cargaron todo y no tienen ajustes de forma.'}
+            ' sesiones ordinarias que se esperan al corte.'}
   ]);
 }
 
@@ -2555,9 +2551,9 @@ def guardar_anios_cerrados():
 # no de lo que se quita: así una cifra nueva que se agregue a construir() no
 # llega al sitio por descuido. Si una página pública necesita un campo más, se
 # agrega aquí.
-RESUMEN_PUBLICO = ["actas", "sesiones_formulario", "ordinarias",
-                   "extraordinarias", "al_dia_sesiones", "sin_pendientes",
-                   "en_silencio", "dias_alerta", "ordinarias_exigidas"]
+RESUMEN_PUBLICO = ["sesiones_formulario", "ordinarias", "extraordinarias",
+                   "al_dia_sesiones", "en_silencio", "dias_alerta",
+                   "ordinarias_exigidas"]
 LOCALIDAD_PUBLICA = ["localidad", "sesiones_formulario", "ordinarias",
                      "extraordinarias", "bimestres_con_ordinaria",
                      "bimestres_exigidos", "ordinarias_exigidas",
@@ -2690,10 +2686,11 @@ def main():
                            (EXCEL_ENLACES, "actualizacion/enlaces.xlsx")):
         print("  %-26s %4d KB" % (etiqueta, max(1, os.path.getsize(ruta) // 1024)))
     print()
-    print("Portada | sesiones %d | actas %d | al día en sesiones %d de 20 | "
-          "sin nada pendiente %d de 20"
-          % (r["sesiones_formulario"], r["actas"], r["al_dia_sesiones"],
-             r["sin_pendientes"]))
+    # Las actas del año ya no van en el panorama, pero siguen en la página de
+    # estadísticas, y la guía las anota en su registro de actualizaciones
+    print("Tablero | sesiones %d | actas %d | al día en sesiones %d de 20"
+          % (r["sesiones_formulario"], r["actas"], r["al_dia_sesiones"]))
+    print("No se publica | sin nada pendiente %d de 20" % r["sin_pendientes"])
     print("Datos completos, con ajustes y pendientes (no se publican): %s"
           % json_completo(ANIO))
     print("Ajustes | ya listas %d | numeración %d | recuadro %d | cifras %d"

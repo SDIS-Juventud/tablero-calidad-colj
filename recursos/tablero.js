@@ -155,13 +155,9 @@ function pintarPanorama() {
     {v: r.sesiones_formulario, rot: 'Sesiones realizadas',
      glosa: r.ordinarias + ' ordinarias y ' + r.extraordinarias +
             ' extraordinarias en las 20 localidades.'},
-    {v: r.actas, rot: 'Sesiones con acta',
-     glosa: 'De ' + r.sesiones_formulario + ' reportadas al formulario.'},
     {v: r.al_dia_sesiones + ' de 20', rot: 'Localidades al día en sesiones',
      glosa: 'Hicieron las ' + r.ordinarias_exigidas +
-            ' sesiones ordinarias que se esperan al corte.'},
-    {v: r.sin_pendientes + ' de 20', rot: 'Localidades sin nada pendiente',
-     glosa: 'Sesionaron, cargaron todo y no tienen ajustes de forma.'}
+            ' sesiones ordinarias que se esperan al corte.'}
   ]);
 }
 
