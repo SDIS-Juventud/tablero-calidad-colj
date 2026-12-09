@@ -2,26 +2,12 @@
 """
 2026
 
-USO:
-Genera el tablero de seguimiento de los COLJ del año, con la portada, las
-cuatro páginas internas, recursos/ y datos/. Lee las actas que dejó el paso 3
-de la revisión periódica, la carpeta del año y el Excel del formulario, así
-que va después de los pasos 2 y 3.
+Genera el tablero de seguimiento de los COLJ del año: portada, páginas internas, recursos/ y datos/
 
-El tablero es público y solo muestra sesiones, periodicidad y enlaces. Los
-ajustes de cada acta y los documentos pendientes de cada localidad se siguen
-calculando aquí, pero no se publican: quedan en COLJ/programas/, fuera de este
-repositorio, y de ahí los toman el Word y la presentación que se les pasa a
-los equipos locales.
-
-El año es el de la sesión más reciente del formulario. Cuando llega la primera
-sesión de un año nuevo, guarda el tablero del año que cerró en su propia
-carpeta (por ejemplo 2026/) y lo enlaza desde la portada. Con --anio AAAA
-regenera un año anterior dentro de esa carpeta.
-
+Se corre después de los pasos 2 y 3 de la revisión periódica
     python programas/generar_tablero_calidad_colj.py   desde tablero-calidad-colj
     python 4_generar_tablero.py                        desde revision_periodica
-
+    --anio AAAA   regenera un año anterior en su propia carpeta
 """
 
 import os
@@ -49,14 +35,7 @@ CARPETA_DRIVE = os.path.join(RAIZ_COLJ, "Drive")
 
 
 def buscar_excel_seguimiento():
-    """Encuentra el Excel de respuestas del formulario dentro de Drive/.
-
-    El nombre cambia con cada descarga porque el navegador le agrega " (1)",
-    " (2)" y así sucesivamente cuando ya existe una copia. Por eso no se fija
-    un nombre exacto: se buscan todos los que empiecen por "Seguimiento" y se
-    toma el más reciente. Se ignoran los archivos temporales de Excel, que son
-    los que empiezan por "~$" y aparecen mientras el libro está abierto.
-    """
+    """el navegador le agrega (1), (2) al nombre en cada descarga, se toma el más reciente"""
     candidatos = [
         os.path.join(CARPETA_DRIVE, nombre)
         for nombre in os.listdir(CARPETA_DRIVE)
@@ -74,16 +53,12 @@ def buscar_excel_seguimiento():
 
 EXCEL_SEGUIMIENTO = buscar_excel_seguimiento()
 
-# Primer año que se trabaja con estas carpetas y estos programas
+# primer año que se trabaja con estas carpetas y programas
 PRIMER_ANIO = 2026
 
 
 def anio_mas_reciente():
-    """El año de la sesión más reciente del formulario.
-
-    Se descartan los años que todavía no han llegado: una fecha mal
-    digitada, como 2062, no puede cambiar el año del tablero.
-    """
+    """se descartan años futuros, una fecha mal digitada como 2062 no puede mover el año"""
     fechas = pd.read_excel(EXCEL_SEGUIMIENTO,
                            sheet_name="Respuestas de formulario 1",
                            usecols=["Fecha del comité"])["Fecha del comité"]
@@ -98,7 +73,6 @@ def anio_mas_reciente():
 
 
 def anio_pedido():
-    """El año que se pidió con --anio, o None si no se pidió ninguno."""
     if "--anio" not in sys.argv:
         return None
     try:
@@ -107,9 +81,6 @@ def anio_pedido():
         sys.exit("--anio va seguido del año, por ejemplo --anio 2026")
 
 
-# El año del tablero sale de los datos y no del código. El año más reciente
-# es el abierto y se publica en la raíz; uno anterior ya cerró y vive en su
-# propia carpeta, por ejemplo tablero-calidad-colj/2026/.
 ANIO_RECIENTE = anio_mas_reciente()
 ANIO = anio_pedido() or ANIO_RECIENTE
 # --cerrado lo pone el mismo generador cuando guarda el año que cerró
@@ -122,9 +93,7 @@ JSON_ACTAS = os.path.join(RAIZ_COLJ, "programas", "calidad_actas_%d.json" % ANIO
 
 
 def json_completo(anio):
-    """Archivo con todas las cifras del año, incluidos los ajustes por acta y
-    los pendientes por localidad. Queda en COLJ/programas/, que no se publica,
-    junto a lo que leyó el paso 3. De ahí lo leen los pasos 5 y 6."""
+    """ajustes por acta y pendientes no se publican, quedan en COLJ/programas/ para los pasos 5 y 6"""
     return os.path.join(RAIZ_COLJ, "programas", "calidad_colj_%d.json" % anio)
 
 
@@ -142,10 +111,6 @@ FUENTES = [
     ("Figtree", "400 600", "normal", "figtree-latin-variable.woff2"),
 ]
 
-# Piezas gráficas institucionales. El banner lo entregó la Subdirección y es el
-# mismo del tablero de Power BI, así que se usa tal como llegó. La marca del pie
-# es la que ya usa tablero-cij, para que las dos piezas se lean como del mismo
-# sistema.
 BANNER = "imagenes/Header.png"
 MARCA_PIE = "imagenes/marca-pie.png"
 
@@ -157,9 +122,7 @@ ORDEN = ["Usaquén", "Chapinero", "Santa Fe", "San Cristóbal", "Usme",
 
 CAMPOS = ["no_juveniles", "juveniles", "consejeros", "plataformas", "otros"]
 
-# Cómo se llama cada fila del recuadro en el formato del acta. Los mensajes
-# tienen que nombrarlas así y no por su nombre interno: quien recibe el aviso
-# va a buscar esa fila en el documento, y «no_juveniles» no existe ahí.
+# las filas como se llaman en el formato del acta, ahí las busca quien recibe el aviso
 NOMBRE_FILA = {
     "no_juveniles": "asistentes no juveniles",
     "juveniles": "total de jóvenes",
@@ -170,75 +133,36 @@ NOMBRE_FILA = {
 
 
 def lista_es(items):
-    """Une varios nombres con comas y una «y» al final, como se escribe."""
+    """une nombres con comas y una «y» al final"""
     if len(items) == 1:
         return items[0]
     return ", ".join(items[:-1]) + " y " + items[-1]
 
-# El reglamento acordado en 2025 y recogido en el Decreto 647 de 2025 fija
-# sesiones ordinarias cada dos meses. Cuáles bimestres ya cerraron depende de
-# la fecha de corte, así que estas dos variables no se escriben a mano:
-# construir() las calcula y las reescribe antes de armar ninguna página.
-#
-# Estuvieron escritas a mano hasta el 22 de septiembre de 2026, con el valor
-# del corte de julio. Al regenerar el tablero en septiembre el mínimo se quedó
-# en tres sesiones cuando ya eran cuatro, y tres localidades salieron al día
-# sin estarlo. Un parámetro que depende del corte se calcula desde el corte.
+# Decreto 647 de 2025, sesiones ordinarias cada dos meses
+# dependen del corte, construir() las calcula antes de armar las páginas
 BIMESTRES_CERRADOS = []
 ORDINARIAS_EXIGIDAS = 0
 
-# Modalidades a las que el formulario les pide el registro de asistencia
-# digital. En un comité presencial la asistencia se firma en papel y se sube
-# como foto o PDF; no hay nada que sistematizar, así que pedirle además el
-# archivo de Excel es pedirle un documento que no existe.
+# en presencial la asistencia se firma en papel, no hay Excel que pedir
 MODALIDADES_CON_DIGITAL = {"Virtual", "Mixta"}
 
-# Cargas del formulario que repiten una sesión ya registrada, pero con otra
-# fecha. El de-duplicado normal, que agrupa por localidad y fecha, no las ve:
-# para él son sesiones distintas.
-#
-# El número de comité es lo que las delata. Una localidad no tiene dos comités
-# número 2, así que cuando el mismo número llega con fechas distintas hay una
-# carga mal hecha. Engativá cargó cuatro veces su comité 2 mientras corregía
-# los datos, y dos de esas cargas traían fechas de sesiones que nunca
-# existieron: no hay acta archivada del 23 de abril ni del 29 de junio, y las
-# cuatro actas de la localidad corresponden a los comités 1, 2, 3 y 4 con
-# fechas 25 de febrero, 29 de abril, 3 de junio y 25 de junio.
-#
-# Se identifican por la marca temporal, que es única por respuesta. No se
-# resuelve con una regla automática porque no la hay: quedarse con la carga más
-# reciente daría la fecha equivocada en Engativá, y quedarse con la primera la
-# daría equivocada en otros casos. Son pocos y se revisan a mano.
+# cargas que repiten una sesión con otra fecha, el de-duplicado por localidad y fecha no las ve
+# van a mano por marca temporal, no hay regla automática que sirva
 CARGAS_REPETIDAS = {
     "2026-06-14 13:16:06": ("Engativá, comité 2 con fecha 23 de abril; la "
                             "carga posterior lo corrigió al 29 de abril, que "
                             "es la fecha del acta archivada"),
-    "2026-06-14 13:22:29": ("Engativá, comité 2 con fecha 29 de junio; no hay "
-                            "acta de esa fecha y el comité 4 es el del 25 de "
-                            "junio, así que la sesión no existió"),
 }
 
-# Días que pueden pasar sin que la localidad se reúna antes de que valga la
-# pena mirarlo. Son los dos meses del reglamento traducidos a días corridos.
-# No es una regla del decreto: es el punto donde el silencio del espacio deja
-# de ser una fecha corrida y empieza a ser una ausencia.
+# los dos meses del reglamento en días corridos, no es regla del decreto
 DIAS_SIN_SESIONAR_ALERTA = 61
 
-# Días hábiles que tiene un equipo local para cargar la sesión al formulario,
-# contados desde el día siguiente a la sesión. Son hábiles, no corridos: no
-# cuentan sábados, domingos ni festivos de Colombia (confirmado por Carolina el
-# 6 de octubre de 2026). Falta ubicar el documento donde está escrito.
+# hábiles desde el día siguiente a la sesión, sin sábados, domingos ni festivos
 PLAZO_CARGA_DIAS = 15
 
 
 def festivos_colombia(anio):
-    """Festivos de Colombia en un año, según la Ley 51 de 1983 (ley Emiliani).
-
-    Se calculan en vez de escribirse a mano para que el tablero no dependa de
-    que alguien actualice una lista cada enero. Seis festivos son fijos; siete
-    se corren al lunes siguiente si no caen en lunes; y cinco dependen de la
-    Pascua, de los cuales tres también se corren al lunes.
-    """
+    """Ley 51 de 1983 (Emiliani), se calculan para no mantener una lista a mano"""
     from dateutil.easter import easter
 
     def al_lunes(fecha):
@@ -260,8 +184,7 @@ def festivos_colombia(anio):
 
 
 def dias_habiles(desde, hasta):
-    """Días hábiles entre una sesión y su carga, sin contar el día de la
-    sesión y contando el día de la carga. Una carga el mismo día da cero."""
+    """sin contar el día de la sesión y contando el de la carga"""
     anios = range(min(desde.year, hasta.year), max(desde.year, hasta.year) + 1)
     festivos = [f for a in anios for f in festivos_colombia(a)]
     inicio = desde + datetime.timedelta(days=1)
@@ -271,11 +194,9 @@ NOMBRE_BIMESTRE = {1: "enero y febrero", 2: "marzo y abril",
                    3: "mayo y junio", 4: "julio y agosto",
                    5: "septiembre y octubre", 6: "noviembre y diciembre"}
 
-# El mismo nombre, corto, para el encabezado de la tabla de periodicidad.
 ABREV_BIMESTRE = {1: "Ene-feb", 2: "Mar-abr", 3: "May-jun",
                   4: "Jul-ago", 5: "Sep-oct", 6: "Nov-dic"}
 
-# Para escribir el mínimo con letra en los textos que lee la gente.
 EN_LETRA = {0: "cero", 1: "una", 2: "dos", 3: "tres",
             4: "cuatro", 5: "cinco", 6: "seis"}
 MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
@@ -283,21 +204,12 @@ MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
 
 
 def personas(cantidad, singular, plural):
-    """Escribe una cantidad con su palabra en singular o plural.
-
-    Existe para que no salga «1 jóvenes» en un documento que leen los equipos
-    locales, que es de esas cosas pequeñas que restan credibilidad al resto.
-    """
+    """cantidad con su palabra en singular o plural, que no salga «1 jóvenes»"""
     return "%d %s" % (cantidad, singular if cantidad == 1 else plural)
 
 
 def texto_fecha(iso):
-    """Escribe en palabras una fecha que viene como texto AAAA-MM-DD.
-
-    Se usa para la fecha del nombre del archivo, que es texto y no una fecha
-    de verdad: puede traer un año equivocado, como el acta 1 de Ciudad
-    Bolívar que quedó con 2025, y hay que poder escribirla tal como está.
-    """
+    """fecha del nombre del archivo en palabras, va tal cual aunque traiga el año mal"""
     try:
         anio, mes, dia = (int(x) for x in iso.split("-"))
         return "%d de %s de %d" % (dia, MESES[mes - 1], anio)
@@ -306,26 +218,17 @@ def texto_fecha(iso):
 
 
 def fecha_larga(fecha):
-    """Convierte una fecha en texto tipo '24 de julio de 2026'."""
     return "%d de %s de %d" % (fecha.day, MESES[fecha.month - 1], fecha.year)
 
-# Actas archivadas en 2024, por localidad y en el orden de ORDEN. Vienen del
-# balance ya documentado (Balance COLJ 2024-2026), no de un recorrido de
-# carpeta, porque el material de 2024 no está en esta carpeta.
-#
-# OJO: son actas archivadas, no sesiones realizadas. La matriz sistematizada
-# que alimenta el tablero de Power BI registra 234 sesiones en 2024, doce más
-# que actas hay. La diferencia son sesiones que se hicieron y cuya acta nunca
-# se radicó. Está explicado en Notes/hallazgo-tres-cifras-sesiones-colj-2024.
+# actas de 2024 en el orden de ORDEN, del balance COLJ 2024-2026, ese material no está en la carpeta
+# OJO son actas archivadas, no sesiones, la matriz de Power BI trae 234 (doce sin acta radicada)
 ACTAS_2024 = [11, 7, 10, 12, 12, 12, 11, 14, 12, 11,
               12, 6, 10, 10, 9, 12, 12, 14, 13, 12]
 SESIONES_MATRIZ_2024 = 234
 
 CARPETA_2025 = os.path.join(RAIZ_COLJ, "2025", "COLJ - Actas")
 
-# Filas con que se crea actualizacion/enlaces.xlsx la primera vez. Después el
-# Excel manda: para agregar, quitar o corregir un enlace se edita ahí y se
-# vuelve a correr este programa, sin tocar código.
+# solo para crear enlaces.xlsx la primera vez, después manda el Excel
 ENLACES_INICIALES = [
     ("SharePoint", "Carpeta institucional donde se archivan actas y planillas.",
      "", "Restringido"),
@@ -347,12 +250,6 @@ ENLACES_INICIALES = [
 # ---------------------------------------------------------------- utilidades
 
 def leer_enlaces():
-    """Lee actualizacion/enlaces.xlsx y devuelve las fichas de la página.
-
-    Si el archivo no existe lo crea con las filas iniciales, para que siempre
-    haya de dónde partir. Las filas sin nombre se ignoran y las que no traen
-    dirección salen marcadas como pendientes.
-    """
     os.makedirs(CARPETA_ACTUALIZACION, exist_ok=True)
     if not os.path.exists(EXCEL_ENLACES):
         crear_excel_enlaces()
@@ -368,11 +265,8 @@ def leer_enlaces():
             detalle = ""
         if enlace.lower() == "nan":
             enlace = ""
-        # La página separa lo que abre cualquiera de lo que pide una cuenta
-        # autorizada. «Restringido» es la palabra que usa Google Drive para
-        # eso; «Con acceso» fue el primer nombre y se sigue aceptando. Una fila
-        # sin clasificar va con las restringidas: si fuera pública, lo peor
-        # que pasa es que alguien crea que no puede abrirla.
+        # se acepta «con acceso», el nombre viejo de restringido
+        # sin clasificar va con las restringidas, es el error menos grave
         acceso = sin_tildes(str(fila.get("Acceso") or "")).strip()
         if acceso.startswith("publico"):
             acceso = "publico"
@@ -390,7 +284,6 @@ def leer_enlaces():
 
 
 def crear_excel_enlaces():
-    """Crea el Excel de enlaces con sus cuatro columnas y las filas iniciales."""
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill, Alignment
 
@@ -431,44 +324,29 @@ def crear_excel_enlaces():
 
 
 def sin_tildes(texto):
-    """Quita tildes y pasa a minúscula, para poder comparar nombres."""
+    """sin tildes y en minúscula, para comparar nombres"""
     texto = unicodedata.normalize("NFD", str(texto))
     return "".join(c for c in texto if unicodedata.category(c) != "Mn").lower()
 
 
-# Las tablas del tablero muestran las localidades en orden alfabético, porque así
-# se buscan (pedido de Carolina del 11-nov-2026; la consulta ya iba así). ORDEN
-# sigue siendo el orden oficial por número de localidad y no se toca: las actas
-# de 2024 (ACTAS_2024) están escritas en ese orden.
+# las tablas van en orden alfabético porque así se buscan
+# ORDEN no se toca, ACTAS_2024 está en el orden oficial
 ORDEN_ALFABETICO = sorted(ORDEN, key=sin_tildes)
 
 
 def bimestres_cerrados_al(fecha):
-    """Bimestres que ya terminaron en la fecha de corte.
-
-    Un bimestre está cerrado cuando su último mes ya pasó. Al 12 de septiembre
-    el de julio y agosto ya cerró, y el de septiembre y octubre todavía no.
-    Solo a los cerrados se les exige sesión ordinaria.
-    """
+    """cerrado es cuando su último mes ya pasó, solo a esos se les exige ordinaria"""
     return [b for b in range(1, 7) if 2 * b < fecha.month]
 
 
 def bimestre_de(mes):
-    """Devuelve a qué bimestre pertenece un mes: 1 es enero y febrero."""
     return ((mes - 1) // 2) + 1
 
 
 # ------------------------------------------------------- revisión de actas
 
 def revisar_numeracion(acta, comite_form=None):
-    """Clasifica cómo quedó el número del acta. Devuelve estado y detalle.
-
-    El número de adentro se compara contra el número de comité que quedó en el
-    formulario, que es lo que se reporta. Hasta el 6 de octubre de 2026 se
-    comparaba contra el nombre del archivo, y el tablero y la presentación a
-    los equipos locales daban cifras distintas para lo mismo. Si la sesión no
-    tiene respuesta en el formulario, se usa el número del nombre del archivo.
-    """
+    """se compara contra el comité del formulario, que es lo que se reporta"""
     if acta["texto_leido"] < 300:
         return "escaneo", ("el PDF está guardado como imagen, así que no se "
                            "alcanza a leer el número por dentro")
@@ -490,7 +368,6 @@ def revisar_numeracion(acta, comite_form=None):
 
 
 def revisar_recuadro(acta):
-    """Clasifica cómo quedó el recuadro de participantes."""
     if acta["texto_leido"] < 300:
         return "escaneo", ("el PDF está guardado como imagen, así que no se "
                            "alcanza a leer el recuadro")
@@ -509,9 +386,7 @@ def revisar_recuadro(acta):
                               "al recuadro le faltan las filas de %s"
                               % lista_es([NOMBRE_FILA[c] for c in faltantes]))
 
-    # Las dos cifras que el acta tiene que traer sí o sí: el total de no
-    # juveniles y el de jóvenes. Sin ellas no hay nada que verificar ni con
-    # qué comparar contra el formulario.
+    # no juveniles y jóvenes son obligatorias, sin ellas no hay con qué comparar
     vacias = [c for c in ("no_juveniles", "juveniles") if rec.get(c) is None]
     if vacias:
         return "modificado", (
@@ -520,10 +395,7 @@ def revisar_recuadro(acta):
             "las filas de %s del recuadro quedaron sin número"
             % lista_es([NOMBRE_FILA[c] for c in vacias]))
 
-    # Las tres filas del desglose sí pueden ir vacías y eso no es un error:
-    # si a la sesión no fue ningún consejero de juventud, dejar la casilla en
-    # blanco dice lo mismo que escribir cero. Se leen como cero y lo único
-    # que se verifica es que el desglose sume el total declarado.
+    # el desglose sí puede ir en blanco, vacío es lo mismo que cero
     suma = sum(rec[c] or 0 for c in ("consejeros", "plataformas", "otros"))
     if suma != rec["juveniles"]:
         return "no_cuadra", ("el total de jóvenes dice %d %s y las tres filas "
@@ -537,28 +409,21 @@ def revisar_recuadro(acta):
 # ------------------------------------------------- documentos de cada sesión
 
 def es_planilla(nombre):
-    """Reconoce la planilla de asistencia, escaneada o en foto."""
     return bool(re.search(r"_asistencia(_\d+)?\.(pdf|jpg|jpeg|png)$",
                           sin_tildes(nombre)))
 
 
 def es_digital(nombre):
-    """Reconoce la planilla de asistencia sistematizada en Excel."""
     return bool(re.search(r"_asistencia_digital", sin_tildes(nombre)))
 
 
 def numero_al_final(nombre):
-    """Devuelve el número de sesión que trae el final del nombre."""
     m = re.search(r"_(\d+)\.[a-z]+$", sin_tildes(nombre))
     return int(m.group(1)) if m else None
 
 
 def contar_actas_2025():
-    """Cuenta las actas archivadas de 2025, por localidad.
-
-    En 2025 los archivos no siempre traen la palabra acta en el nombre, así
-    que se cuenta todo lo que esté en la carpeta de actas y no sea planilla.
-    """
+    """en 2025 los archivos no siempre dicen acta, se cuenta todo lo que no sea planilla"""
     conteo = {}
     if not os.path.isdir(CARPETA_2025):
         return {loc: 0 for loc in ORDEN}
@@ -590,9 +455,7 @@ def contar_actas_2025():
 
 
 def contar_actas_de(anio):
-    """Cuenta las actas de un año ya cerrado desde 2026 en adelante, por
-    localidad, con lo que leyó el paso 3 ese año. Es el mismo conteo que el
-    tablero mostraba mientras el año estaba abierto."""
+    """años cerrados desde 2026, con lo que leyó el paso 3 ese año"""
     ruta = os.path.join(RAIZ_COLJ, "programas", "calidad_actas_%d.json" % anio)
     conteo = collections.Counter()
     if not os.path.exists(ruta):
@@ -606,7 +469,6 @@ def contar_actas_de(anio):
 
 
 def inventario_carpeta():
-    """Lista todos los archivos de la carpeta del año, por localidad."""
     inventario = collections.defaultdict(list)
     if not os.path.isdir(CARPETA_ANIO):
         return inventario
@@ -627,19 +489,8 @@ def inventario_carpeta():
 
 
 def revisar_carga(acta, archivos, usados=None):
-    """Mira si la sesión tiene planilla de asistencia y planilla digital.
-
-    Se empareja primero por número de sesión y solo si eso no da, por fecha.
-    El orden importa: hay actas con la fecha mal escrita en el nombre, como
-    la sesión 1 de Ciudad Bolívar que quedó con año 2025, y emparejar por
-    fecha las daría por incompletas cuando sus planillas sí están.
-
-    `usados` guarda los archivos que ya se le acreditaron a otra sesión de la
-    misma localidad. Sin eso, dos sesiones con el mismo número de comité se
-    llevan las dos el mismo archivo: Usme tiene dos actas 5, la de junio y la
-    de agosto, y la planilla de junio le contaba a las dos, así que la
-    localidad aparecía con seis planillas teniendo cinco.
-    """
+    """primero por número de sesión y después por fecha, hay nombres con la fecha mal"""
+    # usados evita que dos actas con el mismo número se lleven la misma planilla
     if usados is None:
         usados = set()
     disponibles = [a for a in archivos if a not in usados]
@@ -650,7 +501,7 @@ def revisar_carga(acta, archivos, usados=None):
                   or (clave_fecha and clave_fecha in a)]
     planilla = next((a for a in candidatos if es_planilla(a)), None)
     if planilla is None and clave_fecha:
-        # Hay planillas sin número al final, como en Tunjuelito
+        # hay planillas sin número al final, como en Tunjuelito
         planilla = next((a for a in disponibles
                          if clave_fecha in a and es_planilla(a)), None)
     digital = next((a for a in candidatos if es_digital(a)), None)
@@ -663,13 +514,7 @@ def revisar_carga(acta, archivos, usados=None):
 # ------------------------------------------------------------------- datos
 
 def avisar_numeros_repetidos(unicas):
-    """Avisa si una localidad tiene el mismo número de comité en dos fechas.
-
-    Es la señal de que alguien cargó la misma sesión dos veces. No detiene el
-    programa, porque a veces el número está mal digitado y la sesión sí es
-    distinta, pero deja el caso a la vista para revisarlo antes de publicar.
-    Si el caso resulta ser una carga repetida, se agrega a CARGAS_REPETIDAS.
-    """
+    """no detiene el programa, a veces el número está mal digitado y la sesión sí es distinta"""
     avisos = []
     for (loc, num), grupo in unicas.groupby(["Localidad",
                                              "Número de comité"]):
@@ -686,24 +531,9 @@ def avisar_numeros_repetidos(unicas):
 
 
 def datos_por_mes(del_anio, unicas, fecha_corte):
-    """Sesiones por mes, según la fecha de la sesión y la fecha de su carga.
-
-    Cada sesión se cuenta en el mes en que se hizo, no en el que se reportó.
-    La fecha de reporte es la primera vez que la sesión entra al formulario:
-    si después se corrige, la corrección no reinicia el reloj. Las cifras de
-    asistentes son las de la última carga, igual que en el resto del tablero.
-
-    La página solo usa "sesiones" y "nombres_consulta", en la consulta de
-    periodicidad. Los totales por mes y el plazo de carga ya no se muestran
-    desde que se quitó la página por mes (9 de octubre de 2026), pero quedan
-    en el archivo completo de COLJ/programas/ como cifras de control y para
-    los informes. El plazo se mide solo sobre los meses anteriores al del corte:
-    en el mes abierto, las sesiones que van a llegar tarde todavía no han
-    llegado y el rezago se vería más corto de lo que es.
-    """
+    """la sesión cuenta en el mes en que se hizo, el reporte es su primera carga"""
     def indice(fecha):
-        # Meses contados desde enero del año del tablero, para que una carga
-        # de enero del año siguiente no se confunda con enero de este
+        # desde enero del año del tablero, que enero del año siguiente no se confunda
         return (fecha.year - ANIO) * 12 + fecha.month
 
     primera = del_anio.groupby(["Localidad", "fecha"])["Marca temporal"].min()
@@ -712,7 +542,6 @@ def datos_por_mes(del_anio, unicas, fecha_corte):
     ses = ses.reset_index()
     ses["mes"] = ses["fecha"].apply(indice)
     ses["mes_reporte"] = ses["reporte"].apply(indice)
-    # Días hábiles, porque así está fijado el plazo de carga
     ses["dias"] = [dias_habiles(f.date(), r.date())
                    for f, r in zip(ses["fecha"], ses["reporte"])]
     jovenes = pd.to_numeric(ses["Cantidad de asistentes jóvenes"],
@@ -741,7 +570,6 @@ def datos_por_mes(del_anio, unicas, fecha_corte):
             "asistencias": int(del_mes["asistencias"].sum()),
             "jovenes": int(del_mes["jovenes"].sum()),
             "en_plazo": int((del_mes["dias"] <= PLAZO_CARGA_DIAS).sum()),
-            # Cuántas de las sesiones del mes se cargaron en cada mes
             "cargas": [int((del_mes["mes_reporte"] == r).sum())
                        for r in meses_reporte],
         })
@@ -752,18 +580,13 @@ def datos_por_mes(del_anio, unicas, fecha_corte):
                                 for m in meses]}
                      for loc in ORDEN_ALFABETICO]
 
-    # Una fila por sesión para la consulta de la página de periodicidad. Va
-    # ordenada por localidad y fecha, como el anexo del reporte trimestral,
-    # y solo lleva localidad, número, fecha, tipo y cifras: nada que nombre
-    # personas. El número se cuenta por fecha dentro de cada localidad y no se
-    # toma del formulario, porque las localidades a veces lo escriben mal.
+    # una fila por sesión, sin nada que nombre personas
+    # el número de sesión va por fecha, el formulario a veces lo trae mal
     orden_loc = {loc: i for i, loc in enumerate(ORDEN_ALFABETICO)}
     lista = ses.assign(pos=ses["Localidad"].map(orden_loc)) \
                .sort_values(["pos", "fecha"])
     lista["numero"] = lista.groupby("Localidad").cumcount() + 1
-    # El tipo se rotula con la misma regla que cuenta ordinarias en la tabla
-    # de periodicidad: un valor vacío o escrito distinto no se vuelve
-    # ordinaria en silencio, sale tal cual para que se vea.
+    # un tipo vacío o mal escrito sale tal cual, no se vuelve ordinaria en silencio
     tipos = {"Ordinario": "Ordinaria", "Extraordinario": "Extraordinaria"}
     sesiones = [{"localidad": loc,
                  "numero": int(n),
@@ -777,12 +600,12 @@ def datos_por_mes(del_anio, unicas, fecha_corte):
                     lista["mes"], lista["Tipo"], lista["asistencias"],
                     lista["jovenes"])]
 
+    # el plazo solo sobre meses cerrados, en el mes abierto las tardías no han llegado
     cerradas = ses[ses["mes"] < mes_corte]
     return {
         "meses": filas,
         "sesiones": sesiones,
-        # La consulta arranca en enero aunque ese mes no haya tenido sesión:
-        # quien pregunta "de enero a marzo" tiene que encontrar enero
+        # arranca en enero aunque no haya sesiones, quien pregunta de enero a marzo busca enero
         "nombres_consulta": [nombre_mes(m) for m in range(1, mes_corte + 1)],
         "meses_reporte": [nombre_mes(r)[:3].capitalize()
                           for r in meses_reporte],
@@ -792,8 +615,7 @@ def datos_por_mes(del_anio, unicas, fecha_corte):
         "en_plazo_cerradas": int((cerradas["dias"] <= PLAZO_CARGA_DIAS).sum()),
         "mediana_dias": (int(round(cerradas["dias"].median()))
                          if len(cerradas) else None),
-        # Cuánto tardaron las que no entraron en el plazo. Van en las notas de
-        # la presentación a los equipos locales (paso 6 de la revisión).
+        # van a la presentación del paso 6, no al tablero
         "entre_plazo_30": int(((cerradas["dias"] > PLAZO_CARGA_DIAS)
                                & (cerradas["dias"] <= 30)).sum()),
         "entre_31_60": int(((cerradas["dias"] > 30)
@@ -806,15 +628,7 @@ def datos_por_mes(del_anio, unicas, fecha_corte):
 
 
 def cifras_del_formulario(del_anio, unicas):
-    """Cifras del formulario que van en la presentación a los equipos locales
-    (paso 6 de la revisión periódica) y que el tablero no muestra.
-
-    Se calculan aquí para que la presentación y el tablero salgan de las
-    mismas sesiones. Con las respuestas que había el 6 de octubre de 2026,
-    estas definiciones dan las cifras de la presentación de ese día: 35 de 116
-    sesiones con hora de madrugada, 32 de ellas con cierre antes del mediodía,
-    9 sin lugar y 2 sesiones cargadas dos veces.
-    """
+    """para la presentación del paso 6, salen de las mismas sesiones del tablero"""
     def hora(valor):
         if isinstance(valor, datetime.datetime):
             return valor.time()
@@ -822,8 +636,7 @@ def cifras_del_formulario(del_anio, unicas):
 
     inicio = [hora(v) for v in unicas["Hora de inicio"]]
     fin = [hora(v) for v in unicas["Hora de finalización"]]
-    # Entre la 1:00 y las 6:00 de la mañana nadie convoca un comité: casi
-    # seguro son sesiones de la tarde escritas sin el p. m.
+    # entre la 1 y las 6 a. m. nadie convoca, casi seguro es una hora de la tarde mal escrita
     madrugada = [t is not None and (1 <= t.hour < 6
                                     or (t.hour == 6 and t.minute == 0))
                  for t in inicio]
@@ -832,22 +645,20 @@ def cifras_del_formulario(del_anio, unicas):
     termina_antes = sum(1 for i, f, m in zip(inicio, fin, madrugada)
                         if m and f is not None and f < i)
 
-    # Pandas ya lee «NA» y «N/A» como vacío; queda el «no» escrito a mano
+    # pandas ya lee «NA» y «N/A» como vacío, queda el «no» escrito a mano
     lugar = unicas["Lugar"].fillna("").astype(str).str.strip().str.lower()
     sin_lugar = int(lugar.isin(["", "na", "n/a", "no"]).sum())
 
-    # Las cargas que se repiten con la misma fecha; el tablero toma la última
+    # misma sesión cargada más de una vez, el tablero toma la última
     recargadas = int((del_anio.groupby(["Localidad", "fecha"]).size() > 1).sum())
 
-    # El mismo número de comité en el formulario para sesiones de fechas
-    # distintas, con la misma regla de avisar_numeros_repetidos()
+    # misma regla de avisar_numeros_repetidos()
     veces = collections.Counter()
     for (loc, _), grupo in unicas.groupby(["Localidad", "Número de comité"]):
         n = grupo["fecha"].nunique()
         if n > 1:
             veces[loc] = max(veces[loc], n)
 
-    # Cuántas localidades arrancaron el año en el comité 1
     arrancan_en_1 = 0
     for _, grupo in unicas.groupby("Localidad"):
         primero = grupo.sort_values("fecha").iloc[0]["Número de comité"]
@@ -867,7 +678,7 @@ def cifras_del_formulario(del_anio, unicas):
 
 
 def construir():
-    """Arma el resumen por localidad cruzando actas, carpeta y formulario."""
+    """resumen por localidad cruzando actas, carpeta y formulario"""
     with open(JSON_ACTAS, encoding="utf-8") as f:
         actas = json.load(f)
     archivos = inventario_carpeta()
@@ -878,14 +689,9 @@ def construir():
                                  dayfirst=True)
     del_anio = df[df["fecha"].dt.year == ANIO]
 
-    # Fuera las cargas que repiten una sesión ya registrada con otra fecha.
     marcas = del_anio["Marca temporal"].dt.strftime("%Y-%m-%d %H:%M:%S")
-    # Si una marca temporal de la lista ya no encuentra fila, es que esa
-    # respuesta se corrigio o se borro del formulario. Conviene saberlo: una
-    # exclusion que dejo de aplicar es una regla que quedo escrita sin efecto,
-    # y la siguiente persona que lea la lista va a creer que sigue actuando.
-    # Se busca en todo el Excel y no solo en el año: una marca de 2026 no está
-    # entre las respuestas de 2027, pero eso no quiere decir que se borró.
+    # una marca sin fila es una exclusión que ya no aplica
+    # se busca en todo el Excel, una marca de otro año no quiere decir que se borró
     todas = set(df["Marca temporal"].dt.strftime("%Y-%m-%d %H:%M:%S"))
     huerfanas = [m for m in CARGAS_REPETIDAS if m not in todas]
     if huerfanas:
@@ -898,45 +704,24 @@ def construir():
 
     del_anio = del_anio[~marcas.isin(CARGAS_REPETIDAS)]
 
-    # Una sesión cargada dos veces con la misma fecha queda una sola vez. La
-    # regla, acordada el 6 de octubre de 2026: las cifras son las de la última
-    # carga, porque la segunda suele ser una corrección (Sumapaz volvió a
-    # cargar la sesión del 12 de septiembre con 6 jóvenes en vez de 16, y el
-    # acta le da la razón). La fecha de reporte, en cambio, es la primera
-    # carga, y se calcula aparte en datos_por_mes().
+    # misma fecha cargada dos veces, quedan las cifras de la última, suele ser una corrección
+    # la fecha de reporte es la primera carga, va en datos_por_mes()
     del_anio = del_anio.sort_values("Marca temporal")
     unicas = del_anio.drop_duplicates(subset=["Localidad", "fecha"], keep="last")
     avisar_numeros_repetidos(unicas)
 
-    # El corte es la última sesión reportada, no una fecha escrita a mano: así
-    # se mueve solo cuando entren sesiones nuevas al formulario.
     fecha_corte = del_anio["fecha"].max()
     corte = fecha_larga(fecha_corte)
 
-    # Cuántos bimestres cerraron a esa fecha. Se recalcula acá, y las páginas
-    # leen estas mismas variables, para que el mínimo exigido no se quede
-    # atrás cuando el corte avanza.
-    # En un año que ya cerró los seis bimestres terminaron, aunque la última
-    # sesión haya sido a mitad de diciembre: si no, noviembre y diciembre se
-    # quedaría para siempre como bimestre en curso.
+    # en un año cerrado terminaron los seis bimestres, aunque la última sesión fuera a mitad de diciembre
     global BIMESTRES_CERRADOS, ORDINARIAS_EXIGIDAS
     BIMESTRES_CERRADOS = (bimestres_cerrados_al(fecha_corte) if ABIERTO
                           else list(range(1, 7)))
     ORDINARIAS_EXIGIDAS = len(BIMESTRES_CERRADOS)
 
-    # La última vez que alguien subió un acta: es la primera columna del Excel
-    # de respuestas, "Marca temporal", que el formulario llena solo. Sirve para
-    # saber si el registro está fresco o lleva semanas quieto.
     ultima_carga = fecha_larga(del_anio["Marca temporal"].max())
 
-    # El último comité que quedó registrado, con su localidad. No siempre es el
-    # de la carga más reciente: las actas no entran en el mismo orden en que se
-    # sesiona, así que se calcula aparte.
-    #
-    # Puede haber varias localidades sesionando el mismo dia. Antes se tomaba
-    # una sola con idxmax(), que desempata por orden de fila, y el tablero
-    # anunciaba como "ultimo comite" a una localidad elegida al azar entre las
-    # empatadas. Se nombran todas.
+    # el último comité no siempre es la carga más reciente, las actas no entran en orden
     fecha_ultima = del_anio["fecha"].max()
     locs_ultima = sorted(set(del_anio[del_anio["fecha"] == fecha_ultima]["Localidad"]))
     if len(locs_ultima) == 1:
@@ -947,10 +732,7 @@ def construir():
         quienes = ", ".join(locs_ultima[:-1]) + " y " + locs_ultima[-1]
     ultima_sesion = "%s, %s" % (quienes, fecha_larga(fecha_ultima))
 
-    # Cifras de asistentes que reportó el formulario, por localidad y fecha
-    # Cada respuesta se indexa dos veces, por fecha y por número de comité,
-    # para poder emparejarla con el acta aunque una de las dos cosas esté mal
-    # escrita en el nombre del archivo.
+    # cada respuesta va por fecha y por comité, el nombre del archivo puede traer mal uno de los dos
     reportado = {}
     modalidad = {}
     reportado_num = {}
@@ -967,11 +749,8 @@ def construir():
             clave_num = (fila["Localidad"], int(fila["Número de comité"]))
         except (TypeError, ValueError):
             continue
-        # El número de comité de cada sesión, para comparar contra el que
-        # trae el acta por dentro
         comite_fecha[clave] = clave_num[1]
-        # Si un número viniera repetido dentro de una localidad no se usa,
-        # porque no habría forma de saber a cuál de las dos se refiere.
+        # número repetido en la localidad no se usa, no se sabe a qué sesión va
         if clave_num in reportado_num:
             reportado_num[clave_num] = None
             modalidad_num[clave_num] = None
@@ -982,12 +761,6 @@ def construir():
             fecha_form_num[clave_num] = fila["fecha"]
 
     def respuesta_de(acta_loc, acta, por_fecha, por_numero):
-        """Busca la respuesta del formulario que corresponde a un acta.
-
-        Primero por fecha, que es lo normal, y si no aparece por número de
-        comité. Devuelve None cuando el acta no tiene respuesta asociada por
-        ninguno de los dos caminos.
-        """
         valor = por_fecha.get((acta_loc, acta["fecha_nombre"]))
         if valor is not None:
             return valor
@@ -1013,18 +786,11 @@ def construir():
         cubiertos = sorted(b for b in bimestres if b in BIMESTRES_CERRADOS)
         faltantes_bim = [b for b in BIMESTRES_CERRADOS if b not in bimestres]
 
-        # El cumplimiento se mide por el número de sesiones ordinarias, no por
-        # la cuadrícula de bimestres. La razón está en los datos: hay
-        # localidades que sesionaron cada dos meses de forma pareja pero cuyas
-        # fechas cayeron a los lados del corte del calendario, y aparecían
-        # incumpliendo al lado de otras menos regulares que sí encajaron en la
-        # cuadrícula. Los bimestres se siguen mostrando, pero como lectura del
-        # ritmo del año, no como veredicto.
+        # se cumple por número de ordinarias y no por bimestre
+        # hay localidades que sesionan parejo pero sus fechas caen a los lados del corte
         faltan_ordinarias = max(0, ORDINARIAS_EXIGIDAS - len(ordinarias))
 
-        # Cuánto lleva la localidad sin reunirse a la fecha de corte. Cuenta
-        # cualquier sesión, ordinaria o extraordinaria: lo que interesa aquí es
-        # si el espacio está activo, no de qué tipo fue la última reunión.
+        # cuenta cualquier sesión, lo que importa es si el espacio está activo
         if len(del_form):
             dias_sin_sesionar = int((fecha_corte
                                      - del_form["fecha"].max()).days)
@@ -1032,29 +798,13 @@ def construir():
             dias_sin_sesionar = None
 
         # ---- documentos cargados
-        #
-        # El universo de esta sección son las sesiones que la localidad
-        # reportó al formulario, no las actas que alcanzó a archivar. La
-        # diferencia importa: si se cuenta sobre actas, una sesión cuya acta
-        # nunca se cargó desaparece del denominador y la localidad queda
-        # felicitada por haber cargado el cien por ciento de lo que cargó.
-        # Contando sobre sesiones, esa acta faltante se ve.
+        # el universo son las sesiones reportadas, no las actas archivadas, así se ve el acta que falta
         planillas = digitales = completas = 0
         pendientes_carga = []
 
-        # Cuántas sesiones piden registro digital, contado sobre el
-        # formulario. Antes se contaba recorriendo actas, así que una sesión
-        # virtual sin acta cargada no entraba al denominador.
         piden_digital = int(
             del_form["Modalidad"].isin(MODALIDADES_CON_DIGITAL).sum())
 
-        # Una fila por sesión reportada, en orden de fecha. Este bloque
-        # recorría las actas archivadas hasta el 22 de septiembre de 2026, y
-        # por eso una sesión cuya acta nunca se cargó desaparecía del
-        # denominador: la localidad quedaba felicitada por haber cargado el
-        # cien por ciento de lo que cargó. Suba salía con 5 de 5 planillas
-        # teniendo seis sesiones, y su planilla del 13 de agosto, que sí está
-        # en la carpeta, no se veía por ningún lado.
         actas_faltantes = 0
         sin_emparejar = list(propias)
         usados = set()
@@ -1065,8 +815,6 @@ def construir():
             except (TypeError, ValueError):
                 numero_form = None
 
-            # El acta de esta sesión, buscada primero por fecha y después por
-            # número. Cada acta se empareja con una sola sesión.
             acta = next((a for a in sin_emparejar
                          if a["fecha_nombre"] == iso), None)
             if acta is None and numero_form is not None:
@@ -1077,8 +825,7 @@ def construir():
                 referencia = acta
                 etiqueta = acta["num_nombre"]
             else:
-                # Sesión reportada sin acta archivada. Sus planillas pueden
-                # estar cargadas igual, como en Suba: lo que falta es el acta.
+                # sin acta archivada las planillas pueden estar igual
                 actas_faltantes += 1
                 referencia = {"num_nombre": numero_form, "fecha_nombre": iso}
                 etiqueta = numero_form
@@ -1087,14 +834,10 @@ def construir():
                 referencia, archivos.get(nombre, []), usados)
             planillas += tiene_planilla
 
-            # El registro digital queda solo como cifra de control en los
-            # datos. Desde el 5 de noviembre de 2026 no es un pendiente ni
-            # define si una sesión está completa, porque depende de cada sesión.
+            # el registro digital es solo cifra de control, no es pendiente ni define si está completa
             if fila["Modalidad"] in MODALIDADES_CON_DIGITAL:
                 digitales += tiene_digital
 
-            # Una sesión completa tiene acta y planilla. Sin acta no está
-            # completa, aunque la planilla esté.
             if acta is not None and tiene_planilla:
                 completas += 1
 
@@ -1103,11 +846,6 @@ def construir():
                     "falta el «Registro de asistencia (fotografía o PDF)» "
                     "del comité %s" % etiqueta)
 
-        # El acta que no se cargó es el pendiente más grande que puede tener
-        # una localidad, y hasta ahora no aparecía en ninguna parte: la lista
-        # se armaba recorriendo las actas existentes, así que un acta que no
-        # existe no generaba pendiente. Se agrega al final para que quede
-        # después de los faltantes de planilla, que son de la misma sesión.
         if actas_faltantes:
             pendientes_carga.append(
                 "falta cargar el acta de %s"
@@ -1135,15 +873,8 @@ def construir():
         detalle = []
         pendientes_imagen = []
 
-        # Dos actas de la localidad que dicen el mismo número por dentro. Si
-        # el formulario repite el mismo número, la comparación contra él da
-        # bien y el error no se ve: Suba escribió ACTA N° 6 en la sesión del
-        # 10 de septiembre y en la del 8 de octubre, y en el formulario cargó
-        # las dos como comité 6 (26 de octubre de 2026). Se marca la segunda,
-        # porque la primera con ese número es la que sigue el orden. Solo
-        # cuenta como primera un acta cuyo número coincide con el formulario:
-        # en Teusaquillo el acta del 24 de abril dice N° 4 siendo el comité 3,
-        # y por eso la del 22 de mayo, que sí es la 4, salía como repetida.
+        # dos actas con el mismo número por dentro, si el formulario también lo repite el error no se ve
+        # se marca la segunda, y solo cuenta como primera la que coincide con el formulario
         primera_con_numero = {}
         for acta in sorted(propias, key=lambda a: a["fecha_nombre"] or ""):
             comite_form = comite_fecha.get((nombre, acta["fecha_nombre"]))
@@ -1151,10 +882,7 @@ def construir():
                 primera_con_numero.setdefault(acta["num_declarado"], acta)
 
         for acta in propias:
-            # El comité del formulario se busca por la fecha del archivo. Si
-            # el acta solo cruza por número, ese número es el mismo del
-            # formulario y no hay nada distinto que señalar en la numeración;
-            # la fecha que no coincide se reporta en su propio campo.
+            # si el acta solo cruza por número no hay nada que señalar en la numeración, la fecha va aparte
             comite_form = comite_fecha.get((nombre, acta["fecha_nombre"]))
             estado_num, nota_num = revisar_numeracion(acta, comite_form)
             primera = primera_con_numero.get(acta["num_declarado"])
@@ -1169,23 +897,18 @@ def construir():
             estado_rec, nota_rec = revisar_recuadro(acta)
             num[estado_num] += 1
             rec[estado_rec] += 1
-            # Para la presentación: el error de numeración más común es dejar
-            # «Acta 1» en todas las actas del año
+            # el error más común es dejar «Acta 1» en todas las actas del año
             if estado_num == "distinto" and acta["num_declarado"] == 1:
                 acta_uno += 1
 
-            # El acta escaneada no tiene nada por ajustar: no se puede leer.
-            # Se resuelve volviéndola a cargar, así que es un pendiente de
-            # entrega y va con los demás, no en el detalle de ajustes.
+            # escaneada no se puede leer, va como pendiente de entrega y no como ajuste
             if estado_num == "escaneo":
                 pendientes_imagen.append(
                     "hay que volver a subir el «Acta de la reunión» del "
                     "comité %s: la que está cargada es una imagen escaneada y "
                     "no se alcanza a revisar" % acta["num_nombre"])
 
-            # La fecha del nombre del archivo contra la que se digitó en el
-            # formulario. Solo se puede comparar cuando el acta no cruzó por
-            # fecha pero sí por número: si cruzó por fecha, es que coinciden.
+            # solo se compara si cruzó por número y no por fecha, si cruzó por fecha coinciden
             nota_fecha = None
             if (nombre, acta["fecha_nombre"]) not in modalidad:
                 try:
@@ -1216,7 +939,7 @@ def construir():
                     cifras["coinciden"] += 1
                 else:
                     cifras["difieren"] += 1
-                    # Jóvenes y no jóvenes escritos en la fila del otro
+                    # jóvenes y no jóvenes escritos en la fila del otro
                     if int(rep_nj) == caja["juveniles"] \
                             and int(rep_j) == caja["no_juveniles"]:
                         invertidas += 1
@@ -1260,10 +983,7 @@ def construir():
             "ordinarias": len(ordinarias),
             "extraordinarias": len(extraordinarias),
             "bimestres_cubiertos": len(cubiertos),
-            # Todos los bimestres con ordinaria, también el que va en curso:
-            # el cuadro se pinta apenas la localidad sesiona, sin esperar a que
-            # el bimestre cierre. El conteo de arriba sigue siendo solo de los
-            # cerrados.
+            # incluye el bimestre en curso, el cuadro se pinta apenas la localidad sesiona
             "bimestres_con_ordinaria": sorted(bimestres),
             "bimestres_exigidos": len(BIMESTRES_CERRADOS),
             "bimestres_faltantes": [NOMBRE_BIMESTRE[b] for b in faltantes_bim],
@@ -1297,7 +1017,6 @@ def construir():
         })
 
     def suma(*camino):
-        """Suma un campo, anidado o no, a lo largo de las veinte localidades."""
         total = 0
         for loc in localidades:
             valor = loc
@@ -1348,11 +1067,7 @@ def construir():
         "cifras_comparables": suma("cifras", "comparables"),
         "escaneadas": suma("numeracion", "escaneo"),
     }
-    # Serie por año, para la página de estadísticas generales. Es un croquis:
-    # 2024 y 2025 traen el conteo de actas archivadas que ya estaba
-    # documentado, y todavía no se recalcularon con el método de 2026. Desde
-    # 2026, cada año cerrado sale de lo que leyó el paso 3 ese año, y el año
-    # del tablero, de las actas que se acaban de revisar.
+    # 2024 y 2025 son conteos ya documentados, no se recalcularon con el método de 2026
     conteos = {2024: dict(zip(ORDEN, ACTAS_2024)), 2025: contar_actas_2025()}
     for anio in range(PRIMER_ANIO, ANIO):
         conteos[anio] = contar_actas_de(anio)
@@ -1364,7 +1079,7 @@ def construir():
                      for a in ANIOS_SERIE}
     totales_serie["sesiones_matriz_2024"] = SESIONES_MATRIZ_2024
 
-    # Cifras que solo usa la presentación a los equipos locales
+    # solo para la presentación a los equipos locales
     presentacion = cifras_del_formulario(del_anio, unicas)
     con_mas_uno = max(localidades, key=lambda l: l["acta_uno"])
     presentacion.update({
@@ -1389,32 +1104,21 @@ def construir():
 
 CSS = """
 :root {
-  /* Acento del tablero: morado oficial de la paleta Distrito Joven. Se eligió
-     por el banner institucional de la cabecera, que es morado, para que la
-     pieza se lea completa. El acento es solo cromo, nunca estado: los colores
-     de estado van aparte y no se mezclan con este. */
+  /* el acento es solo cromo, nunca estado */
   --acento: #663a93;
 
-  /* Neutros y cremas, los mismos que ya usa tablero-cij, para que las dos
-     piezas se lean como del mismo sistema. */
   --crema: #f5efd2;
   --gris-oscuro: #2f2b28;
   --gris: #83766c;
   --gris-claro: #f4f2ee;
   --blanco: #ffffff;
 
-  /* Estados. Escala de dos familias, como pide la nota canónica: azul
-     petróleo para lo bueno, gris neutro para el intermedio y rosa coral para
-     lo malo. Sin verde ni naranja. */
   --bueno: #1e7895;
   --neutral: #bbb4ae;
   --malo: #c35258;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-/* La página es una columna flexible de alto completo para que la marca del
-   pie quede siempre abajo. En páginas cortas, como la portada, se ancla al
-   borde inferior de la pantalla en vez de quedar flotando a media altura;
-   en las largas fluye después del contenido como cualquier pie. */
+/* alto completo para que el pie quede abajo en las páginas cortas */
 body {
   font-family: 'Figtree', 'Segoe UI', sans-serif;
   background: var(--blanco);
@@ -1445,8 +1149,6 @@ a { color: inherit; }
   margin-top: 0.7rem; max-width: 74ch; color: var(--gris); font-size: 0.98rem;
 }
 
-/* El volver va arriba del título y en el mismo lugar en todas las páginas
-   internas, para que no haya que buscarlo. */
 .volver {
   display: inline-block; text-decoration: none;
   font-family: 'Antonio', 'Segoe UI', sans-serif; font-weight: 700;
@@ -1469,8 +1171,6 @@ a { color: inherit; }
   margin-top: 0.45rem; max-width: 82ch; color: var(--gris); font-size: 0.9rem;
 }
 
-/* Franja de cifras: una sola pieza de color dividida por separadores finos,
-   sin tarjetas sueltas ni bordes. */
 .franja {
   display: flex; background: var(--acento);
   border-radius: 10px; overflow: hidden; margin-bottom: 1.5rem;
@@ -1506,17 +1206,10 @@ a { color: inherit; }
 
 /* --------------------------------------------------------------- portada */
 
-/* Portada a dos columnas, como tablero-cij y tablero-ppdj: a la izquierda el
-   título grande y las cifras del año, a la derecha los campos que llevan a
-   cada parte del tablero. */
 .portada {
   width: 100%; max-width: 1320px; margin: 0 auto; padding: 2.6rem 1.5rem 1rem;
   display: grid; grid-template-columns: minmax(320px, 1.05fr) 1fr;
   gap: 3rem;
-  /* Crece para ocupar el alto que sobra y centra ahí su contenido: el título
-     y los campos quedan a media pantalla en vez de pegados al banner.
-     align-items alinea las dos columnas entre sí, align-content centra el
-     bloque completo dentro del alto disponible. */
   flex: 1;
   align-items: center;
   align-content: center;
@@ -1530,19 +1223,13 @@ a { color: inherit; }
   font-size: clamp(4rem, 8vw, 6.4rem); line-height: 0.92;
   color: var(--gris-oscuro);
 }
-/* El nombre completo del comité va en grande y en el acento, y la palabra
-   "Seguimiento" debajo en pequeño y gris: lo que importa es qué instancia es,
-   no el tipo de tablero. Antes estaba al revés. */
 .portada .nombre-largo {
   font-family: 'Anton', 'Segoe UI', sans-serif; font-weight: 400;
   text-transform: uppercase; letter-spacing: 0.01em;
   font-size: clamp(1.6rem, 2.6vw, 2.2rem); line-height: 1.05;
   color: var(--acento); margin-top: 0.6rem; max-width: 20ch;
 }
-/* Las dos fechas del registro. El rótulo va en gris y el dato en el gris
-   oscuro: son dos hechos distintos y sin ese contraste quedaban con el mismo
-   peso. El tamaño no baja de 0.9rem para que el gris secundario mantenga
-   contraste suficiente sobre el fondo blanco. */
+/* no bajar de 0.9rem, el gris secundario pierde contraste sobre blanco */
 .portada .ultimo-registro {
   font-size: 0.9rem; color: var(--gris); margin-top: 0.9rem; line-height: 1.7;
 }
@@ -1565,9 +1252,7 @@ a { color: inherit; }
   color: var(--gris); margin-bottom: 0.9rem;
 }
 
-/* Campos de la portada. Se pintan con tres colores de la paleta oficial que
-   no se usan para estado en ninguna parte del tablero, para que nadie los lea
-   como semáforo: morado, teal y azul cielo. */
+/* colores que no se usan para estado, que nadie los lea como semáforo */
 .campos { display: flex; flex-direction: column; gap: 0.9rem; }
 .campo {
   display: block; text-decoration: none; border-radius: 12px;
@@ -1575,11 +1260,7 @@ a { color: inherit; }
   transition: transform 0.15s ease;
 }
 .campo:hover { transform: translateY(-2px); }
-/* Los tres campos llevan texto blanco encima, asi que van en el nivel que
-   da contraste suficiente. El teal y el azul cielo base se quedan cortos
-   (3,3:1 y 2,8:1 sobre blanco), y por eso se usan sus variantes oscuras ya
-   documentadas en la identidad. Con ellas los tres campos pesan parejo y el
-   tercero deja de verse lavado al lado del morado. */
+/* teal y azul cielo en variante oscura, la base no da contraste con texto blanco */
 .campo:nth-child(1) { background: #663a93; }
 .campo:nth-child(2) { background: #14666b; }
 .campo:nth-child(3) { background: #217394; }
@@ -1595,8 +1276,6 @@ a { color: inherit; }
 
 /* --------------------------------------------------------------- enlaces */
 
-/* Fichas de enlace externo. Las que todavía no tienen dirección se marcan
-   como pendientes y no son clicables, para que se vea el croquis completo. */
 .enlace {
   display: block; text-decoration: none; background: var(--blanco);
   border-radius: 10px; padding: 1.1rem 1.3rem;
@@ -1613,8 +1292,7 @@ a.enlace { transition: transform 0.15s ease; }
 .enlace .marca-pendiente {
   display: inline-block; margin-top: 0.7rem; padding: 3px 10px;
   border-radius: 4px; background: var(--gris-claro);
-  /* En gris secundario este chip queda en 3,9:1 sobre el gris claro, por
-     debajo del umbral. Va en gris oscuro, que es texto de 0,68rem. */
+  /* en gris secundario no da contraste sobre el gris claro */
   color: var(--gris-oscuro);
   font-family: 'Antonio', 'Segoe UI', sans-serif; font-weight: 700;
   text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.68rem;
@@ -1653,27 +1331,18 @@ tbody tr.total:hover td { background: var(--blanco); }
   font-weight: 600; font-size: 0.85rem;
 }
 .pastilla.mal { background: var(--malo); color: var(--blanco); }
-/* Una cifra sin alerta va en el gris de texto y no en un tono apagado que
-   lea como sin dato. */
+/* no en tono apagado, se leería como sin dato */
 .neutro { color: var(--gris-oscuro); }
 
-/* Puntos de bimestre: las seis casillas del año, que muestran de un vistazo
-   en cuál se sesionó, en cuál no y cuáles faltan. */
 .bimestres { display: inline-flex; gap: 4px; }
 .bimestres i {
   width: 15px; height: 15px; border-radius: 3px; display: block;
   font-style: normal;
 }
 .bimestres i.si { background: var(--bueno); }
-/* El cuadro de un bimestre sin sesión ordinaria va en el neutral, no en el
-   rojo de estado. Desde que el cumplimiento se mide por número de sesiones y
-   no por la cuadrícula del calendario, un bimestre vacío es un dato del ritmo
-   del año y no un incumplimiento, y el color tiene que decir lo mismo que el
-   texto de la página. */
+/* neutral y no rojo, un bimestre sin ordinaria no es incumplimiento */
 .bimestres i.no { background: var(--neutral); }
-/* El bimestre en curso o por venir va vacío, solo con el borde del mismo
-   gris. Si fuera gris lleno, en enero las veinte localidades se verían como
-   si hubieran faltado a todo el año. */
+/* vacío y no lleno, si no en enero todas parecerían haber faltado */
 .bimestres i.pendiente {
   background: transparent; border: 1.5px solid var(--neutral);
   box-sizing: border-box;
@@ -1694,26 +1363,18 @@ tbody tr.total:hover td { background: var(--blanco); }
   margin-right: 6px; vertical-align: -1px;
 }
 .leyenda .punto.bien { background: var(--bueno); }
-/* Punto descriptivo, no de estado: el bimestre sin ordinaria no es una falta,
-   así que no lleva el rojo de las alertas. */
 .leyenda .punto.sin { background: var(--neutral); }
 .leyenda .punto.pendiente {
   background: transparent; border: 1.5px solid var(--neutral);
   box-sizing: border-box;
 }
 
-/* Nota destacada bajo una franja de cifras: fondo suave, sin borde de color
-   ni icono, para que se lea como aclaración y no como alerta. */
-/* Aclaración de lectura, no alerta: texto plano, sin fondo ni borde, a la
-   misma medida que el resto de los párrafos de la hoja. */
 .nota-general {
   font-size: 0.9rem; color: var(--gris);
   margin-bottom: 1.6rem; max-width: 82ch;
 }
 .nota-general strong { color: var(--gris-oscuro); }
 
-/* Recordatorio del corte, bajo el título de cada página con datos. Texto
-   corriente en gris secundario: es una precisión de lectura, no una alerta. */
 .corte-aviso {
   font-size: 0.85rem; color: var(--gris); margin-top: 0.7rem;
 }
@@ -1727,17 +1388,13 @@ tbody tr.total:hover td { background: var(--blanco); }
   display: block; width: 100%; height: auto;
   margin-top: auto;   /* empuja el pie al fondo cuando sobra alto */
 }
-/* El aire entre el contenido y el pie lo pone el contenido, porque el margen
-   automático de arriba se consume al empujar. */
+/* el margen automático del pie se consume al empujar, el aire lo pone el contenido */
 .container, .portada { padding-bottom: 2.5rem; }
 
 /* ------------------------------------------- consulta por mes y localidad */
 
-/* Las listas desplegables en fila. El rótulo va en la misma letra de los
-   encabezados de tabla, pero en gris oscuro: el gris secundario queda en
-   4,4:1 y estos nombran controles, no son bajadas. El borde del select va en
-   el gris de texto y no en --neutral, que en este tablero es color de
-   estado. */
+/* rótulos en gris oscuro, el secundario queda en 4,4:1
+   el borde no va en --neutral, que es color de estado */
 .filtros { display: flex; flex-wrap: wrap; gap: 0.8rem 1.4rem; margin-bottom: 1.1rem; }
 .filtros label {
   display: flex; flex-direction: column; gap: 5px;
@@ -1756,20 +1413,15 @@ tbody tr.total:hover td { background: var(--blanco); }
   font-size: 0.98rem; max-width: 82ch; margin-bottom: 1rem;
 }
 .resumen-consulta b { font-weight: 600; }
-/* Qué localidades no sesionaron es información, no bajada: gris oscuro */
 .resumen-consulta .sin-sesion {
   display: block; font-size: 0.88rem; color: var(--gris-oscuro); margin-top: 0.3rem;
 }
-/* Con cinco o seis columnas, a todo el ancho las cifras quedaban lejos de
-   la fecha. Se limita a la medida del texto de arriba. */
+/* a todo el ancho las cifras quedaban lejos de la fecha */
 .tarjeta.tabla-consulta { max-width: 880px; }
-/* Con una sola localidad, la primera columna es el número de sesión: se angosta
-   para que no quede lejos de su fecha. */
+/* con una sola localidad la primera columna es el número de sesión */
 .tabla-consulta .una-localidad th:first-child,
 .tabla-consulta .una-localidad td:first-child { width: 1%; white-space: nowrap; }
-/* Quitar filtros: texto en el acento, al pie de las listas. Solo se ve cuando
-   algo está distinto del inicio (lo maneja pintarConsulta), así que su
-   presencia ya dice que la tabla está filtrada. */
+/* solo se ve con filtros puestos, lo maneja pintarConsulta */
 .filtros .quitar {
   align-self: flex-end; background: none; border: 0; cursor: pointer;
   font-family: 'Antonio', 'Segoe UI', sans-serif; font-weight: 700;
@@ -1778,9 +1430,6 @@ tbody tr.total:hover td { background: var(--blanco); }
 }
 .filtros .quitar:hover { text-decoration: underline; }
 .filtros .quitar:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
-/* Los títulos de la tabla también ordenan. Se ven como los demás
-   encabezados; la columna que ordena va en gris oscuro con su flecha, y las
-   otras llevan una flecha doble tenue que avisa que se pueden ordenar. */
 .tabla-consulta th button.ordenar {
   background: none; border: 0; padding: 0; margin: 0; cursor: pointer;
   font: inherit; letter-spacing: inherit; text-transform: inherit;
@@ -1801,30 +1450,22 @@ tbody tr.total:hover td { background: var(--blanco); }
 .tabla-consulta .corto { display: none; }
 
 @media (max-width: 700px) {
-  /* Localidad arriba a todo el ancho; desde y hasta, que son un par, juntos
-     debajo; el tipo de sesión en su propia línea, porque al lado de esas dos
-     se cortaba "Extraordinarias"; ordenar por a todo el ancho, para que no
-     se corte la opción de asistentes, y el botón de quitar filtros al final.
-     Letra de 16 px para que el iPhone no haga zoom al tocar. */
+  /* tipo y ordenar a todo el ancho, si no se cortan las opciones
+     16 px para que el iPhone no haga zoom al tocar */
   .filtros label { flex: 1 1 120px; }
   .filtros label:first-child, .filtros label.tipo,
   .filtros label:last-of-type { flex-basis: 100%; }
   .filtros select { min-width: 0; width: 100%; font-size: 1rem; }
-  /* En el celular el mes, el tipo y algunos títulos van abreviados, y la
-     tarjeta con menos margen, para que la consulta de una localidad quepa
-     entera en 375 px */
+  /* abreviado para que una localidad quepa entera en 375 px */
   .tabla-consulta .largo { display: none; }
   .tabla-consulta .corto { display: inline; }
   .tarjeta.tabla-consulta { padding: 0.8rem 0.4rem; }
-  /* La consulta tiene pocas columnas: no necesita el ancho mínimo de las
-     demás tablas. Si aun así no cabe, la primera columna queda fija al
-     desplazar. */
   .tabla-consulta table { min-width: 0; }
   .tabla-consulta td, .tabla-consulta th { padding-left: 6px; padding-right: 6px; }
   .tabla-consulta td:first-child, .tabla-consulta th:first-child {
     position: sticky; left: 0; background: var(--blanco); z-index: 1;
   }
-  /* La celda fija se pinta con el resto de la fila al pasar por encima */
+  /* la celda fija tiene fondo propio, hay que pintarla en el hover */
   .tabla-consulta tbody tr:not(.total):hover td:first-child {
     background: var(--gris-claro);
   }
@@ -1842,18 +1483,11 @@ tbody tr.total:hover td { background: var(--blanco); }
 # ------------------------------------------------------------- javascript
 
 JS_COMUN = """
-/* Funciones de pintado que comparten la portada y las paginas internas.
-   Los datos llegan por datos/datos_colj.js, que asigna window.DATOS_COLJ.
-   Lo genera programas/generar_tablero_calidad_colj.py: no editar a mano. */
+/* lo genera programas/generar_tablero_calidad_colj.py, no editar a mano */
 
 var D = window.DATOS_COLJ;
 
-/* Los seis bimestres del año, en el orden del calendario. Recibe la lista de
-   bimestres que sí tuvieron sesión ordinaria, no cuántos fueron: pintar los
-   primeros N cuadros mostraba el bimestre equivocado a las localidades que se
-   saltaron uno del medio. Los cerrados son siempre los primeros, así que un
-   bimestre sin sesión después de los cerrados es uno en curso o por venir, y
-   va vacío en vez de gris. */
+/* recibe la lista de bimestres con ordinaria y no cuántos, una localidad se puede saltar uno del medio */
 function bimestres(conOrdinaria, cerrados) {
   var h = '<span class="bimestres">';
   for (var i = 1; i <= 6; i++) {
@@ -1869,9 +1503,7 @@ var NOMBRE_BIMESTRE = {1: 'enero y febrero', 2: 'marzo y abril',
                        3: 'mayo y junio', 4: 'julio y agosto',
                        5: 'septiembre y octubre', 6: 'noviembre y diciembre'};
 
-/* Los días que una localidad lleva sin reunirse. Se marca solo cuando pasa el
-   umbral de dos meses, para que la columna no se lea como semáforo: todas las
-   localidades tienen algún número aquí y eso es normal. */
+/* solo se marca pasado el umbral, todas las localidades tienen algún número aquí */
 function silencio(dias) {
   if (dias === null) return '<span class="neutro">sin sesiones</span>';
   var texto = dias + (dias === 1 ? ' día' : ' días');
@@ -1894,13 +1526,6 @@ function franja(id, casillas) {
 
 /* --------------------------------------------------------------- portada */
 
-/* El recordatorio de hasta dónde llegan los datos. Se corre en todas las
-   páginas y no hace nada donde no está el nodo.
-
-   Dice las dos cosas a la vez porque ahí está la confusión: la fecha de corte
-   es la del último COLJ que quedó registrado, no la del día en que alguien
-   abre el tablero. Una tabla puede estar completa aunque la fecha se vea
-   vieja, y eso solo se entiende si se dice de dónde sale la fecha. */
 function pintarCorte() {
   var nodo = document.getElementById('corte-aviso');
   if (!nodo) return;
@@ -1908,13 +1533,11 @@ function pintarCorte() {
     'en que sesionó el último COLJ registrado.';
 }
 
-/* Une los años como se escribe: «2024, 2025 y 2026». */
 function listaAnios(anios) {
   if (anios.length < 2) return String(anios[0]);
   return anios.slice(0, -1).join(', ') + ' y ' + anios[anios.length - 1];
 }
 
-/* El año abierto es el «año en curso»; uno ya cerrado se nombra por su número. */
 function tituloZoom() {
   return D.abierto ? 'Zoom año en curso' : 'Zoom ' + D.anio;
 }
@@ -1940,8 +1563,7 @@ function pintarCampos() {
   }).join('');
 }
 
-/* Una casilla por año. El asterisco marca el año abierto, que todavía
-   puede recibir actas; un año cerrado va sin él. */
+/* el asterisco marca el año abierto, todavía puede recibir actas */
 function pintarFranjaAnios() {
   var t = D.totales_serie;
   var glosas = {2024: 'Año completo, con sesiones mensuales.',
@@ -1972,11 +1594,7 @@ function pintarSerie() {
     '<tr class="total"><td>Total</td>' + celdas(D.totales_serie) + '</tr>';
 }
 
-/* Las direcciones se arman dentro de innerHTML, asi que el & de cada
-   parametro tiene que ir escapado. Con los enlaces de hoy funciona sin
-   escapar, pero es por suerte: si alguna direccion trae &reg=, &not= o
-   &para=, el navegador los lee como entidades heredadas y las convierte en
-   simbolos. El enlace queda roto y no avisa. */
+/* dentro de innerHTML &reg= o &para= se leen como entidades y rompen el enlace sin avisar */
 function escaparUrl(u) {
   return String(u).replace(/&/g, '&amp;').replace(/"/g, '%22');
 }
@@ -1993,8 +1611,6 @@ function fichaEnlace(e) {
     '<span class="marca-pendiente">Dirección por definir</span></div>';
 }
 
-/* Dos grupos: lo que abre cualquiera y lo que pide una cuenta autorizada.
-   Cada ficha va al grupo que dice la columna Acceso del Excel de enlaces. */
 function pintarEnlaces() {
   [['enlaces-publicos', 'publico'], ['enlaces-restringidos', 'restringido']]
     .forEach(function (grupo) {
@@ -2018,7 +1634,7 @@ function pintarPanorama() {
   ]);
 }
 
-/* ------------------------------------------------------- paginas internas */
+/* ------------------------------------------------------- páginas internas */
 
 function pintarPeriodicidad() {
   var filas = D.localidades.map(function (l) {
@@ -2043,8 +1659,7 @@ function pintarPeriodicidad() {
     '<td>' + r.sesiones_formulario + '</td>' +
     '<td></td></tr>';
 
-  // El conteo de localidades en silencio va en la leyenda y no en la fila de
-  // total: esa fila suma columnas y una frase ahí rompe la lectura.
+  // va en la leyenda y no en el total, esa fila solo suma columnas
   var aviso = document.getElementById('resumen-silencio');
   if (aviso) {
     aviso.innerHTML = r.en_silencio
@@ -2053,8 +1668,6 @@ function pintarPeriodicidad() {
   }
 }
 
-/* Formato colombiano: miles con punto. Si algún día hace falta un decimal,
-   va con coma. */
 function miles(n) {
   var s = String(n), salida = '';
   while (s.length > 3) {
@@ -2064,16 +1677,11 @@ function miles(n) {
   return s + salida;
 }
 function mayuscula(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
-/* "Bosa, Usme y Sumapaz" */
 function enumerar(lista) {
   if (lista.length < 2) return lista.join('');
   return lista.slice(0, -1).join(', ') + ' y ' + lista[lista.length - 1];
 }
 
-/* Consulta bajo la tabla de periodicidad. Responde dos preguntas: qué
-   sesiones tuvo una localidad, cuándo y con cuántos asistentes, y cuántos
-   COLJ hubo en un rango de meses y en qué localidades. Las dos se pueden
-   limitar a las sesiones ordinarias o a las extraordinarias. */
 function pintarConsulta() {
   var selLoc = document.getElementById('filtro-localidad');
   if (!selLoc) return;
@@ -2085,9 +1693,7 @@ function pintarConsulta() {
   var tabla = document.getElementById('tabla-consulta');
   var M = D.meses;
   var nombres = M.nombres_consulta;
-  // En la consulta las localidades van en orden alfabético, en la lista y en
-  // la tabla, porque así se buscan. Con el orden oficial de las 20 no se
-  // encontraba Los Mártires sin recorrer la lista entera.
+  // alfabético y no el orden oficial, así se buscan
   var todas = D.localidades.map(function (l) { return l.localidad; })
     .sort(function (a, b) { return a.localeCompare(b, 'es'); });
 
@@ -2098,18 +1704,12 @@ function pintarConsulta() {
   }).join('');
   selDesde.innerHTML = opciones;
   selHasta.innerHTML = opciones;
-  // El valor de cada opción es el rótulo que la sesión trae en la tabla
+  // el valor es el rótulo que trae la sesión, no el texto de la opción
   selTipo.innerHTML = '<option value="">Todas</option>' +
     '<option value="Ordinaria">Ordinarias</option>' +
     '<option value="Extraordinaria">Extraordinarias</option>';
-  // La tabla se ordena de dos maneras que comparten el mismo estado: con la
-  // lista "Ordenar por" o con un clic en el título de una columna (el segundo
-  // clic invierte el orden). Todo orden que se puede pedir en la tabla está
-  // también en la lista, para quien no sepa que los títulos se pueden tocar,
-  // y cada forma refleja lo que hizo la otra. "Quitar filtros" las devuelve
-  // a localidad de la A a la Z. Los nombres, el número de sesión y las fechas
-  // arrancan de menor a mayor y las cifras de mayor a menor, que es lo que se
-  // busca.
+  // la lista y el clic en los títulos comparten el mismo orden
+  // nombres y fechas arrancan de menor a mayor, cifras de mayor a menor
   var COLUMNAS = [
     {id: 'localidad', rot: 'Localidad', asc: 'A a Z', desc: 'Z a A'},
     {id: 'numero', rot: 'Sesión', corto: 'N.º', asc: 'primera a última',
@@ -2123,8 +1723,6 @@ function pintarConsulta() {
     {id: 'jovenes', rot: 'Jóvenes', corto: 'Jóv.', cifra: true,
      asc: 'de menos a más', desc: 'de más a menos'}
   ];
-  // En la lista, las opciones siguen el orden de las columnas, y en cada
-  // columna va primero el sentido con que arranca al hacer clic
   selOrden.innerHTML = COLUMNAS.map(function (c) {
     var sentidos = c.cifra ? ['desc', 'asc'] : ['asc', 'desc'];
     return sentidos.map(function (s) {
@@ -2137,7 +1735,6 @@ function pintarConsulta() {
   }
   var RANGO_TIPO = {'Ordinaria': 0, 'Extraordinaria': 1};
   var TIPO_CORTO = {'Ordinaria': 'Ord.', 'Extraordinaria': 'Extra.'};
-  // Un texto con su versión para pantallas pequeñas. Sin versión corta, queda igual
   function conCorto(largo, corto) {
     return corto ? '<span class="largo">' + largo + '</span>' +
       '<span class="corto">' + corto + '</span>' : largo;
@@ -2149,10 +1746,7 @@ function pintarConsulta() {
     if (id === 'fecha') return (a.mes * 100 + a.dia) - (b.mes * 100 + b.dia);
     return a[id] - b[id];
   }
-  // Las flechas de los títulos se dibujan en SVG y no con caracteres: el
-  // iPhone pinta la flecha doble como un emoji de cuadrito azul, y cada
-  // teléfono dibuja las flechas de texto a su manera. Con un trazo propio
-  // las tres se ven iguales en cualquier pantalla.
+  // flechas en SVG, el iPhone pinta la flecha doble como emoji
   var TRAZOS_FLECHA = {
     asc: 'M4 11V1.5M1 4.5l3-3 3 3',
     desc: 'M4 1v9.5M1 7.5l3 3 3-3',
@@ -2176,7 +1770,6 @@ function pintarConsulta() {
 
   function actualizar(cambio) {
     var desde = +selDesde.value, hasta = +selHasta.value;
-    // Si el rango queda al revés, se mueve el extremo que no se tocó
     if (desde > hasta) {
       if (cambio === selHasta) { desde = hasta; selDesde.value = desde; }
       else { hasta = desde; selHasta.value = hasta; }
@@ -2186,8 +1779,6 @@ function pintarConsulta() {
       return s.mes >= desde && s.mes <= hasta && (!loc || s.localidad === loc) &&
         (!tipo || s.tipo === tipo);
     });
-    // Con un tipo elegido, el resumen lo dice pegado a la palabra sesión:
-    // "3 sesiones extraordinarias", "sin sesión ordinaria"
     function deTipo(cuantas) {
       if (!tipo) return '';
       return ' ' + tipo.toLowerCase() + (cuantas === 1 ? '' : 's');
@@ -2202,9 +1793,7 @@ function pintarConsulta() {
       : 'de ' + nombres[desde - 1] + ' a ' + nombres[hasta - 1];
     var sesiones = '<b>' + n + (n === 1 ? ' sesión' : ' sesiones') +
       deTipo(n) + '</b>';
-    // Promedio por sesión y no total: el total sumaba participaciones y se
-    // leía como personas distintas. Va redondeado a entero porque cuenta
-    // personas. Con una sola sesión van sus cifras.
+    // promedio y no total, el total suma participaciones y se lee como personas distintas
     var pA = n ? Math.round(tA / n) : 0, pJ = n ? Math.round(tJ / n) : 0;
     var deJovenes = pJ ? pJ + (pJ === 1 ? ' de ellos joven.' : ' de ellos jóvenes.')
       : (tJ ? 'menos de uno de ellos joven.' : 'ninguno joven.');
@@ -2232,27 +1821,20 @@ function pintarConsulta() {
     }
     document.getElementById('resumen-consulta').innerHTML = texto;
 
-    // Orden: si se tocó la lista, manda la lista; después la lista muestra
-    // el orden vigente, venga de donde venga
     if (cambio === selOrden) {
       var partes = selOrden.value.split('-');
       orden = {id: partes[0], asc: partes[1] === 'asc'};
     }
     selOrden.value = orden.id + '-' + (orden.asc ? 'asc' : 'desc');
 
-    // El botón de quitar filtros solo aparece si algo cambió: así se sabe de
-    // un vistazo si la tabla está completa o filtrada
     var cambiado = loc || tipo || desde !== 1 || hasta !== nombres.length ||
       orden.id !== 'localidad' || !orden.asc;
     quitar.style.visibility = cambiado ? 'visible' : 'hidden';
 
-    // Con una sola localidad elegida, la columna de localidad sobra, y con un
-    // solo tipo, la de tipo
     var conLoc = !loc, conTipo = !tipo;
     lista.sort(function (a, b) {
       var d = comparar(orden.id, a, b);
       if (!orden.asc) d = -d;
-      // Los empates se resuelven por localidad y fecha
       return d || comparar('localidad', a, b) || comparar('fecha', a, b);
     });
     var visibles = COLUMNAS.filter(function (c) {
@@ -2278,8 +1860,6 @@ function pintarConsulta() {
         '<td>' + miles(s.asistencias) + '</td>' +
         '<td>' + miles(s.jovenes) + '</td></tr>';
     }).join('');
-    // En la fila del promedio, el rótulo va en la primera columna y las dos
-    // cifras en las últimas; las del medio quedan vacías
     var vacias = new Array(visibles.length - 2).join('<td></td>');
     tabla.className = conLoc ? '' : 'una-localidad';
     tabla.innerHTML = '<thead><tr>' + cab + '</tr></thead><tbody>' + filas +
@@ -2300,8 +1880,7 @@ function pintarConsulta() {
     orden = orden.id === id ? {id: id, asc: !orden.asc}
                             : {id: id, asc: !esCifra(id)};
     actualizar(null);
-    // La tabla se vuelve a pintar: el foco vuelve al mismo título para quien
-    // ordena con el teclado
+    // al repintar se pierde el foco, vuelve al título para quien usa teclado
     var nuevo = tabla.querySelector('button[data-col="' + id + '"]');
     if (nuevo) nuevo.focus();
   });
@@ -2362,29 +1941,19 @@ REDIRECCION_PERIODICIDAD = """<!DOCTYPE html>
 
 
 def envoltura(pestana, pagina, llamada, es_portada=False, con_corte=False):
-    """Arma una página completa con la cabecera y el pie comunes.
-
-    La portada vive en la raíz de la carpeta y las demás páginas en html/, así
-    que las rutas a recursos, datos e imágenes llevan ../ en esas últimas.
-
-    con_corte agrega el recordatorio de hasta cuándo llegan los datos. Va en
-    las páginas con tablas y no en las que solo tienen enlaces.
-    """
+    """la portada va en la raíz y las demás en html/, por eso el ../"""
     raiz = "" if es_portada else "../"
     volver = ("" if es_portada else
               '  <a class="volver" href="../index.html">&larr; Inicio</a>\n')
     if es_portada:
         cabecera = pagina["titulo"]
     else:
-        # El aviso de corte lo llena tablero.js con el dato del año en curso.
-        # Va vacío en el HTML a propósito: si la fecha se escribiera aquí,
-        # habría que acordarse de cambiarla en cada página.
+        # vacío a propósito, lo llena tablero.js con la fecha de corte
         aviso = ('  <p class="corte-aviso" id="corte-aviso"></p>\n'
                  if con_corte else "")
         cabecera = ('<div class="titulo-zona">\n%s%s%s</div>\n'
                     % (volver, pagina["titulo"], aviso))
-    # La portada no tiene cuerpo, solo el bloque del título, así que se omite
-    # el contenedor: dejarlo vacío metía un espacio muerto antes del pie.
+    # sin cuerpo no va el contenedor, vacío deja un espacio muerto antes del pie
     contenedor = ("" if not pagina["cuerpo"].strip()
                   else '\n<div class="container">%s</div>\n' % pagina["cuerpo"])
     return ESQUELETO % {"pestana": pestana, "banner": BANNER, "raiz": raiz,
@@ -2393,8 +1962,6 @@ def envoltura(pestana, pagina, llamada, es_portada=False, con_corte=False):
 
 
 def anios_guardados():
-    """Años anteriores cuyo tablero quedó guardado en su propia carpeta. Solo
-    la portada del año abierto los enlaza."""
     if not ABIERTO:
         return []
     return sorted(int(n) for n in os.listdir(RAIZ_TABLERO)
@@ -2404,8 +1971,6 @@ def anios_guardados():
 
 
 def pagina_portada(ultima_carga, ultima_sesion):
-    """La portada: el título, las fechas del registro y los tres campos. Si hay
-    tableros de años anteriores guardados, los enlaza debajo de las fechas."""
     anteriores = anios_guardados()
     enlaces = ("" if not anteriores else
                "\n      <span>Años anteriores: %s</span>"
@@ -2432,12 +1997,10 @@ def pagina_portada(ultima_carga, ultima_sesion):
 
 
 def pagina_estadisticas():
-    """Página de estadísticas generales: la serie de años desde 2024."""
     titulo = """  <h1>Estadísticas generales</h1>
   <p class="intro">Actas archivadas en las %s vigencias. Sirve para ver cómo
      se mueve el ritmo del espacio de un año a otro.</p>
 """ % EN_LETRA.get(len(ANIOS_SERIE), str(len(ANIOS_SERIE)))
-    # Una columna por año; el asterisco marca el año abierto
     cabecera = "".join("\n          <th>Actas %d%s</th>"
                        % (a, "*" if a == ANIO and ABIERTO else "")
                        for a in ANIOS_SERIE)
@@ -2468,16 +2031,6 @@ def pagina_estadisticas():
 
 
 def pagina_zoom():
-    """Página del año en curso: el panorama general y, debajo, la periodicidad
-    de las sesiones con la tabla por localidad y la consulta por mes.
-
-    Hasta el 11 de noviembre de 2026 la periodicidad era una página aparte, a
-    la que se entraba por una tarjeta, y había un segundo bloque, «Resumen de
-    ajustes», con cuatro páginas (documentos, pendientes, ajustes por acta y
-    por localidad). Los ajustes se quitaron porque son para cada equipo local
-    y se entregan en la presentación y el Word. Al quedar una sola tarjeta,
-    Carolina pidió traer la periodicidad a esta página.
-    """
     titulo = """  <h1>%s</h1>
   <p class="intro">Cómo va cada localidad en %d.</p>
 """ % (TITULO_ZOOM, ANIO)
@@ -2491,7 +2044,6 @@ def pagina_zoom():
 
 
 def pagina_enlaces():
-    """Página con los accesos a donde vive cada cosa."""
     titulo = """  <h1>Enlaces</h1>
 """
     cuerpo = """
@@ -2508,8 +2060,6 @@ def pagina_enlaces():
 
 
 def seccion_periodicidad():
-    """Periodicidad de las sesiones: la tabla por localidad y la consulta por
-    mes. Va dentro de la página del año, debajo del panorama general."""
     rotulo = """
   <div class="rotulo-seccion">
     <h2>Periodicidad de las sesiones</h2>
@@ -2577,12 +2127,7 @@ def seccion_periodicidad():
 # ------------------------------------------------------------------ salida
 
 def css_de_fuentes():
-    """Arma las reglas @font-face con las tipográficas empaquetadas.
-
-    Cada archivo woff2 se convierte a base64 y se incrusta en el CSS. Hace
-    falta porque el navegador bloquea por CORS la carga de fuentes desde
-    file://, que es como se abre este tablero.
-    """
+    """fuentes en base64 dentro del CSS, el navegador bloquea por CORS las fuentes desde file://"""
     reglas = []
     for familia, peso, estilo, archivo in FUENTES:
         ruta = os.path.join(CARPETA_FUENTES, archivo)
@@ -2604,9 +2149,7 @@ SITIO = ["index.html", "html", "recursos", "datos", "imagenes"]
 
 
 def copiar_sitio(destino):
-    """Copia las páginas, los recursos, los datos y las imágenes del tablero
-    de la raíz a otra carpeta. Los programas, el histórico y lo que se edita a
-    mano no se copian: son uno solo para todos los años."""
+    """los programas y lo que se edita a mano no se copian, son uno solo para todos los años"""
     os.makedirs(destino, exist_ok=True)
     for nombre in SITIO:
         origen = os.path.join(RAIZ_TABLERO, nombre)
@@ -2618,15 +2161,7 @@ def copiar_sitio(destino):
 
 
 def guardar_anios_cerrados():
-    """Cuando el tablero pasa a un año nuevo, guarda el del año que cerró.
-
-    Lo copia a su propia carpeta (por ejemplo tablero-calidad-colj/2026/) y lo
-    vuelve a generar ahí como año completo, para que deje de decir «año en
-    curso». Así la dirección de siempre muestra el año abierto y el anterior
-    sigue en línea. Solo pasa una vez por año: si la carpeta ya existe, no se
-    toca. Se sabe que un año se trabajó porque dejó su archivo completo en
-    COLJ/programas/.
-    """
+    """copia el año que cerró a su carpeta y lo regenera como año completo, una sola vez"""
     for anio in range(PRIMER_ANIO, ANIO):
         carpeta = os.path.join(RAIZ_TABLERO, str(anio))
         if not os.path.exists(json_completo(anio)) or os.path.isdir(carpeta):
@@ -2641,10 +2176,7 @@ def guardar_anios_cerrados():
         print("\nSigue el tablero de %d.\n" % ANIO)
 
 
-# Lo único que sale al archivo público. Es una lista de lo que sí se publica y
-# no de lo que se quita: así una cifra nueva que se agregue a construir() no
-# llega al sitio por descuido. Si una página pública necesita un campo más, se
-# agrega aquí.
+# lista de lo que sí se publica, así una cifra nueva no llega al sitio por descuido
 RESUMEN_PUBLICO = ["sesiones_formulario", "ordinarias", "extraordinarias",
                    "al_dia_sesiones", "en_silencio", "dias_alerta",
                    "ordinarias_exigidas"]
@@ -2654,14 +2186,12 @@ LOCALIDAD_PUBLICA = ["localidad", "sesiones_formulario", "ordinarias",
                      "faltan_ordinarias", "dias_sin_sesionar"]
 MESES_PUBLICO = ["sesiones", "nombres_consulta"]
 
-# Páginas y archivos que el tablero publicaba y ya no. El generador los quita
-# de la carpeta del sitio para que no sigan en línea.
+# se borran del sitio para que no sigan en línea
 PAGINAS_RETIRADAS = ["documentos.html", "pendientes.html", "ajustes.html",
                      "detalle.html"]
 
 
 def datos_publicos(datos):
-    """Deja de los datos completos solo lo que leen las páginas públicas."""
     return {
         "anio": datos["anio"], "abierto": datos["abierto"],
         "anios_serie": datos["anios_serie"], "corte": datos["corte"],
@@ -2682,7 +2212,6 @@ def main():
     if ABIERTO:
         guardar_anios_cerrados()
     elif not os.path.isdir(RAIZ_SITIO):
-        # Un año anterior que todavía no tenía su carpeta: parte de la raíz
         copiar_sitio(RAIZ_SITIO)
     datos = construir()
     r = datos["resumen"]
@@ -2690,7 +2219,7 @@ def main():
     for carpeta in (CARPETA_DATOS, CARPETA_RECURSOS):
         os.makedirs(carpeta, exist_ok=True)
 
-    # ---- datos completos, con ajustes y pendientes: fuera del sitio
+    # ---- datos completos, con ajustes y pendientes, fuera del sitio
     with open(json_completo(ANIO), "w", encoding="utf-8") as f:
         json.dump(datos, f, ensure_ascii=False, indent=2)
     # ---- datos públicos, para el navegador
@@ -2730,25 +2259,20 @@ def main():
         ("enlaces.html", "Enlaces · COLJ", pagina_enlaces(),
          "pintarEnlaces();", False),
     ]
-    # Todas las páginas con datos llevan el recordatorio del corte. La de
-    # enlaces no, porque ahí no hay ninguna cifra que se pueda leer mal.
     con_corte = {"estadisticas.html", "zoom.html"}
     os.makedirs(CARPETA_HTML, exist_ok=True)
     for archivo, pestana, pagina, llamada, portada in paginas:
-        # La portada queda en la raíz del sitio; las demás dentro de html/
         destino = RAIZ_SITIO if portada else CARPETA_HTML
         with open(os.path.join(destino, archivo), "w", encoding="utf-8") as f:
             f.write(envoltura(pestana, pagina, llamada, portada,
                               archivo in con_corte))
 
-    # La periodicidad era una página aparte hasta el 11 de noviembre de 2026.
-    # Su dirección se conserva y lleva a la página del año, para que no se
-    # rompan los enlaces que alguien haya guardado o compartido.
+    # se conserva la dirección vieja para no romper enlaces guardados
     with open(os.path.join(CARPETA_HTML, "periodicidad.html"), "w",
               encoding="utf-8") as f:
         f.write(REDIRECCION_PERIODICIDAD)
 
-    # Barrido de las páginas que quedaron en la raíz de versiones anteriores
+    # páginas que quedaron en la raíz de versiones anteriores
     for archivo, _, _, _, portada in paginas:
         if portada:
             continue
@@ -2756,8 +2280,7 @@ def main():
         if os.path.exists(sobrante):
             os.remove(sobrante)
 
-    # Lo que el tablero publicaba y ya no: las páginas de ajustes y el
-    # archivo completo de cifras, que ahora vive en COLJ/programas/
+    # el archivo completo de cifras no se publica, vive en COLJ/programas/
     retirados = [os.path.join(CARPETA_HTML, p) for p in PAGINAS_RETIRADAS]
     retirados.append(os.path.join(CARPETA_DATOS,
                                   "calidad_colj_%d.json" % ANIO))
@@ -2780,8 +2303,7 @@ def main():
                            (EXCEL_ENLACES, "actualizacion/enlaces.xlsx")):
         print("  %-26s %4d KB" % (etiqueta, max(1, os.path.getsize(ruta) // 1024)))
     print()
-    # Las actas del año ya no van en el panorama, pero siguen en la página de
-    # estadísticas, y la guía las anota en su registro de actualizaciones
+    # la guía anota estas cifras en su registro de actualizaciones
     print("Tablero | sesiones %d | actas %d | al día en sesiones %d de 20"
           % (r["sesiones_formulario"], r["actas"], r["al_dia_sesiones"]))
     print("No se publica | sin nada pendiente %d de 20" % r["sin_pendientes"])
