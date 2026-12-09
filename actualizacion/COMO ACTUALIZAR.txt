@@ -16,6 +16,8 @@ Abre enlaces.xlsx y edita la hoja "Enlaces". Tiene cuatro columnas:
 Reglas:
   - Una fila por enlace. Para agregar uno, escribe en la primera fila vacía.
   - Para quitar uno, borra la fila completa.
+  - Las fichas salen en el orden de las filas. Para mover una, corta la fila
+    completa y pégala donde debe ir.
   - Si dejas el Link vacío, la ficha sale marcada "Dirección por definir".
   - Las filas sin Nombre se ignoran.
   - Público es lo que cualquiera abre sin iniciar sesión. Restringido es lo
