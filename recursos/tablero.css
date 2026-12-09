@@ -271,8 +271,8 @@ tbody tr.total:hover td { background: var(--blanco); }
    lea como sin dato. */
 .neutro { color: var(--gris-oscuro); }
 
-/* Puntos de bimestre: tres casillas que muestran de un vistazo en cuál se
-   sesionó y en cuál no. */
+/* Puntos de bimestre: las seis casillas del año, que muestran de un vistazo
+   en cuál se sesionó, en cuál no y cuáles faltan. */
 .bimestres { display: inline-flex; gap: 4px; }
 .bimestres i {
   width: 15px; height: 15px; border-radius: 3px; display: block;
@@ -285,6 +285,13 @@ tbody tr.total:hover td { background: var(--blanco); }
    del año y no un incumplimiento, y el color tiene que decir lo mismo que el
    texto de la página. */
 .bimestres i.no { background: var(--neutral); }
+/* El bimestre en curso o por venir va vacío, solo con el borde del mismo
+   gris. Si fuera gris lleno, en enero las veinte localidades se verían como
+   si hubieran faltado a todo el año. */
+.bimestres i.pendiente {
+  background: transparent; border: 1.5px solid var(--neutral);
+  box-sizing: border-box;
+}
 
 /* --------------------------------------------------------- listas y pie */
 
@@ -304,6 +311,10 @@ tbody tr.total:hover td { background: var(--blanco); }
 /* Punto descriptivo, no de estado: el bimestre sin ordinaria no es una falta,
    así que no lleva el rojo de las alertas. */
 .leyenda .punto.sin { background: var(--neutral); }
+.leyenda .punto.pendiente {
+  background: transparent; border: 1.5px solid var(--neutral);
+  box-sizing: border-box;
+}
 
 /* Nota destacada bajo una franja de cifras: fondo suave, sin borde de color
    ni icono, para que se lea como aclaración y no como alerta. */

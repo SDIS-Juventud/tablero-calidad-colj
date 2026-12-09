@@ -5,21 +5,26 @@
 
 var D = window.DATOS_COLJ;
 
-/* Un cuadro por bimestre cerrado, en el orden del calendario. Recibe la lista
-   de bimestres que sí tuvieron sesión ordinaria, no cuántos fueron: pintar los
+/* Los seis bimestres del año, en el orden del calendario. Recibe la lista de
+   bimestres que sí tuvieron sesión ordinaria, no cuántos fueron: pintar los
    primeros N cuadros mostraba el bimestre equivocado a las localidades que se
-   saltaron uno del medio. */
-function bimestres(conOrdinaria, exigidos) {
+   saltaron uno del medio. Los cerrados son siempre los primeros, así que un
+   bimestre sin sesión después de los cerrados es uno en curso o por venir, y
+   va vacío en vez de gris. */
+function bimestres(conOrdinaria, cerrados) {
   var h = '<span class="bimestres">';
-  for (var i = 1; i <= exigidos; i++) {
-    h += '<i class="' + (conOrdinaria.indexOf(i) >= 0 ? 'si' : 'no') +
-         '" title="' + NOMBRE_BIMESTRE[i] + '"></i>';
+  for (var i = 1; i <= 6; i++) {
+    var clase = conOrdinaria.indexOf(i) >= 0 ? 'si' :
+                (i <= cerrados ? 'no' : 'pendiente');
+    h += '<i class="' + clase + '" title="' + NOMBRE_BIMESTRE[i] +
+         (clase === 'pendiente' ? ', en curso o por venir' : '') + '"></i>';
   }
   return h + '</span>';
 }
 
 var NOMBRE_BIMESTRE = {1: 'enero y febrero', 2: 'marzo y abril',
-                       3: 'mayo y junio', 4: 'julio y agosto'};
+                       3: 'mayo y junio', 4: 'julio y agosto',
+                       5: 'septiembre y octubre', 6: 'noviembre y diciembre'};
 
 /* Los días que una localidad lleva sin reunirse. Se marca solo cuando pasa el
    umbral de dos meses, para que la columna no se lea como semáforo: todas las
