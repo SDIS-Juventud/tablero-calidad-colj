@@ -138,20 +138,29 @@ function escaparUrl(u) {
   return String(u).replace(/&/g, '&amp;').replace(/"/g, '%22');
 }
 
+function fichaEnlace(e) {
+  var cuerpo = '<div class="nombre-enlace">' + e.nombre + '</div>' +
+    '<div class="glosa">' + e.glosa + '</div>';
+  if (e.url) {
+    return '<a class="enlace" href="' + escaparUrl(e.url) + '" target="_blank" ' +
+      'rel="noopener">' + cuerpo +
+      '<span class="ir">Abrir &rarr;</span></a>';
+  }
+  return '<div class="enlace">' + cuerpo +
+    '<span class="marca-pendiente">Dirección por definir</span></div>';
+}
+
+/* Dos grupos: lo que abre cualquiera y lo que pide una cuenta autorizada.
+   Cada ficha va al grupo que dice la columna Acceso del Excel de enlaces. */
 function pintarEnlaces() {
-  var nodo = document.getElementById('enlaces');
-  if (!nodo) return;
-  nodo.innerHTML = D.enlaces.map(function (e) {
-    var cuerpo = '<div class="nombre-enlace">' + e.nombre + '</div>' +
-      '<div class="glosa">' + e.glosa + '</div>';
-    if (e.url) {
-      return '<a class="enlace" href="' + escaparUrl(e.url) + '" target="_blank" ' +
-        'rel="noopener">' + cuerpo +
-        '<span class="ir">Abrir &rarr;</span></a>';
-    }
-    return '<div class="enlace">' + cuerpo +
-      '<span class="marca-pendiente">Dirección por definir</span></div>';
-  }).join('');
+  [['enlaces-publicos', 'publico'], ['enlaces-acceso', 'acceso']]
+    .forEach(function (grupo) {
+      var nodo = document.getElementById(grupo[0]);
+      if (!nodo) return;
+      nodo.innerHTML = D.enlaces.filter(function (e) {
+        return e.acceso === grupo[1];
+      }).map(fichaEnlace).join('');
+    });
 }
 
 function pintarPanorama() {

@@ -328,15 +328,19 @@ CARPETA_2025 = os.path.join(RAIZ_COLJ, "2025", "COLJ - Actas")
 # vuelve a correr este programa, sin tocar código.
 ENLACES_INICIALES = [
     ("SharePoint", "Carpeta institucional donde se archivan actas y planillas.",
-     ""),
+     "", "Con acceso"),
     ("Google Drive", "Carpeta de trabajo con lo que llega por el formulario.",
-     ""),
+     "", "Con acceso"),
     ("Formulario de seguimiento",
-     "El formulario que diligencian los equipos locales tras cada sesión.", ""),
-    ("NotebookLM", "Cuadernos con las actas sistematizadas por año.", ""),
-    ("Tablero Power BI", "Sesiones y asistencia de la vigencia 2024.", ""),
+     "El formulario que diligencian los equipos locales tras cada sesión.", "",
+     "Público"),
+    ("NotebookLM", "Cuadernos con las actas sistematizadas por año.", "",
+     "Público"),
+    ("Tablero Power BI", "Sesiones y asistencia de la vigencia 2024.", "",
+     "Público"),
     ("Protocolo de sistematización",
-     "Convención de nombres y reglas de archivo de las actas.", ""),
+     "Convención de nombres y reglas de archivo de las actas.", "",
+     "Con acceso"),
 ]
 
 
@@ -353,7 +357,7 @@ def leer_enlaces():
     if not os.path.exists(EXCEL_ENLACES):
         crear_excel_enlaces()
     df = pd.read_excel(EXCEL_ENLACES, sheet_name="Enlaces", header=3)
-    fichas = []
+    fichas, sin_clasificar = [], []
     for _, fila in df.iterrows():
         nombre = str(fila.get("Nombre") or "").strip()
         if not nombre or nombre.lower() == "nan":
@@ -364,12 +368,27 @@ def leer_enlaces():
             detalle = ""
         if enlace.lower() == "nan":
             enlace = ""
-        fichas.append({"nombre": nombre, "glosa": detalle, "url": enlace})
+        # La página separa lo que abre cualquiera de lo que pide una cuenta
+        # autorizada. Una fila sin clasificar va con las de acceso: si fuera
+        # pública, lo peor que pasa es que alguien crea que no puede abrirla.
+        acceso = sin_tildes(str(fila.get("Acceso") or "")).strip()
+        if acceso.startswith("publico"):
+            acceso = "publico"
+        else:
+            if not acceso.startswith("con acceso"):
+                sin_clasificar.append(nombre)
+            acceso = "acceso"
+        fichas.append({"nombre": nombre, "glosa": detalle, "url": enlace,
+                       "acceso": acceso})
+    if sin_clasificar:
+        print("\nOJO: en enlaces.xlsx hay enlaces sin Público ni Con acceso en "
+              "la columna Acceso.\nSalen con los enlaces con acceso: %s\n"
+              % lista_es(sin_clasificar))
     return fichas
 
 
 def crear_excel_enlaces():
-    """Crea el Excel de enlaces con sus tres columnas y las filas iniciales."""
+    """Crea el Excel de enlaces con sus cuatro columnas y las filas iniciales."""
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill, Alignment
 
@@ -382,25 +401,29 @@ def crear_excel_enlaces():
     hoja["A2"] = ("Edita esta hoja para agregar, quitar o corregir un enlace. "
                   "Después vuelve a correr programas/"
                   "generar_tablero_calidad_colj.py y la página se actualiza. "
-                  "Las filas sin link salen marcadas como pendientes; las "
-                  "filas sin nombre se ignoran.")
+                  "En Acceso escribe Público si el enlace se abre sin iniciar "
+                  "sesión, o Con acceso si pide una cuenta autorizada. Las "
+                  "filas sin link salen marcadas como pendientes; las filas "
+                  "sin nombre se ignoran.")
     hoja["A2"].font = Font(name="Calibri", size=9, color="FF83766C")
     hoja["A2"].alignment = Alignment(wrap_text=True, vertical="top")
-    hoja.merge_cells("A2:C2")
-    hoja.row_dimensions[2].height = 42
+    hoja.merge_cells("A2:D2")
+    hoja.row_dimensions[2].height = 54
 
-    for i, titulo_col in enumerate(["Nombre", "Detalle", "Link"]):
+    for i, titulo_col in enumerate(["Nombre", "Detalle", "Link", "Acceso"]):
         celda = hoja.cell(row=4, column=i + 1, value=titulo_col)
         celda.font = Font(name="Calibri", size=10, bold=True,
                           color="FFFFFFFF")
         celda.fill = PatternFill("solid", fgColor="FF663A93")
-    for j, (nombre, detalle, enlace) in enumerate(ENLACES_INICIALES):
+    for j, (nombre, detalle, enlace, acceso) in enumerate(ENLACES_INICIALES):
         hoja.cell(row=5 + j, column=1, value=nombre)
         hoja.cell(row=5 + j, column=2, value=detalle)
         hoja.cell(row=5 + j, column=3, value=enlace)
+        hoja.cell(row=5 + j, column=4, value=acceso)
     hoja.column_dimensions["A"].width = 30
     hoja.column_dimensions["B"].width = 62
     hoja.column_dimensions["C"].width = 58
+    hoja.column_dimensions["D"].width = 16
     hoja.freeze_panes = "A5"
     libro.save(EXCEL_ENLACES)
 
@@ -1954,20 +1977,29 @@ function escaparUrl(u) {
   return String(u).replace(/&/g, '&amp;').replace(/"/g, '%22');
 }
 
+function fichaEnlace(e) {
+  var cuerpo = '<div class="nombre-enlace">' + e.nombre + '</div>' +
+    '<div class="glosa">' + e.glosa + '</div>';
+  if (e.url) {
+    return '<a class="enlace" href="' + escaparUrl(e.url) + '" target="_blank" ' +
+      'rel="noopener">' + cuerpo +
+      '<span class="ir">Abrir &rarr;</span></a>';
+  }
+  return '<div class="enlace">' + cuerpo +
+    '<span class="marca-pendiente">Dirección por definir</span></div>';
+}
+
+/* Dos grupos: lo que abre cualquiera y lo que pide una cuenta autorizada.
+   Cada ficha va al grupo que dice la columna Acceso del Excel de enlaces. */
 function pintarEnlaces() {
-  var nodo = document.getElementById('enlaces');
-  if (!nodo) return;
-  nodo.innerHTML = D.enlaces.map(function (e) {
-    var cuerpo = '<div class="nombre-enlace">' + e.nombre + '</div>' +
-      '<div class="glosa">' + e.glosa + '</div>';
-    if (e.url) {
-      return '<a class="enlace" href="' + escaparUrl(e.url) + '" target="_blank" ' +
-        'rel="noopener">' + cuerpo +
-        '<span class="ir">Abrir &rarr;</span></a>';
-    }
-    return '<div class="enlace">' + cuerpo +
-      '<span class="marca-pendiente">Dirección por definir</span></div>';
-  }).join('');
+  [['enlaces-publicos', 'publico'], ['enlaces-acceso', 'acceso']]
+    .forEach(function (grupo) {
+      var nodo = document.getElementById(grupo[0]);
+      if (!nodo) return;
+      nodo.innerHTML = D.enlaces.filter(function (e) {
+        return e.acceso === grupo[1];
+      }).map(fichaEnlace).join('');
+    });
 }
 
 function pintarPanorama() {
@@ -2435,7 +2467,14 @@ def pagina_enlaces():
     titulo = """  <h1>Enlaces</h1>
 """
     cuerpo = """
-  <div class="rejilla" id="enlaces"></div>
+  <div class="rotulo-seccion">
+    <h2>Enlaces públicos</h2>
+  </div>
+  <div class="rejilla" id="enlaces-publicos"></div>
+  <div class="rotulo-seccion">
+    <h2>Enlaces con acceso</h2>
+  </div>
+  <div class="rejilla" id="enlaces-acceso"></div>
 """
     return {"titulo": titulo, "cuerpo": cuerpo}
 

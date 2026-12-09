@@ -6,17 +6,21 @@ Lo que se edita a mano vive en esta carpeta. Lo demás se genera solo.
 
 1. AGREGAR, QUITAR O CORREGIR UN ENLACE
 ---------------------------------------
-Abre enlaces.xlsx y edita la hoja "Enlaces". Tiene tres columnas:
+Abre enlaces.xlsx y edita la hoja "Enlaces". Tiene cuatro columnas:
 
   Nombre    lo que se ve en grande en la ficha
   Detalle   la línea de explicación debajo
   Link      la dirección completa, empezando por https://
+  Acceso    Público o Con acceso, según el grupo donde debe salir
 
 Reglas:
   - Una fila por enlace. Para agregar uno, escribe en la primera fila vacía.
   - Para quitar uno, borra la fila completa.
   - Si dejas el Link vacío, la ficha sale marcada "Dirección por definir".
   - Las filas sin Nombre se ignoran.
+  - Público es lo que cualquiera abre sin iniciar sesión. Con acceso es lo
+    que pide una cuenta autorizada. Si dejas Acceso vacío, el enlace sale
+    con los de acceso y el programa avisa.
 
 Guarda el Excel, cierra el archivo y corre el paso 3.
 
