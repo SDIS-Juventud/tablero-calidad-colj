@@ -153,7 +153,7 @@ function fichaEnlace(e) {
 /* Dos grupos: lo que abre cualquiera y lo que pide una cuenta autorizada.
    Cada ficha va al grupo que dice la columna Acceso del Excel de enlaces. */
 function pintarEnlaces() {
-  [['enlaces-publicos', 'publico'], ['enlaces-acceso', 'acceso']]
+  [['enlaces-publicos', 'publico'], ['enlaces-restringidos', 'restringido']]
     .forEach(function (grupo) {
       var nodo = document.getElementById(grupo[0]);
       if (!nodo) return;

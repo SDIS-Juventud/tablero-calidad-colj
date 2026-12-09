@@ -328,9 +328,9 @@ CARPETA_2025 = os.path.join(RAIZ_COLJ, "2025", "COLJ - Actas")
 # vuelve a correr este programa, sin tocar código.
 ENLACES_INICIALES = [
     ("SharePoint", "Carpeta institucional donde se archivan actas y planillas.",
-     "", "Con acceso"),
+     "", "Restringido"),
     ("Google Drive", "Carpeta de trabajo con lo que llega por el formulario.",
-     "", "Con acceso"),
+     "", "Restringido"),
     ("Formulario de seguimiento",
      "El formulario que diligencian los equipos locales tras cada sesión.", "",
      "Público"),
@@ -340,7 +340,7 @@ ENLACES_INICIALES = [
      "Público"),
     ("Protocolo de sistematización",
      "Convención de nombres y reglas de archivo de las actas.", "",
-     "Con acceso"),
+     "Restringido"),
 ]
 
 
@@ -369,21 +369,23 @@ def leer_enlaces():
         if enlace.lower() == "nan":
             enlace = ""
         # La página separa lo que abre cualquiera de lo que pide una cuenta
-        # autorizada. Una fila sin clasificar va con las de acceso: si fuera
-        # pública, lo peor que pasa es que alguien crea que no puede abrirla.
+        # autorizada. «Restringido» es la palabra que usa Google Drive para
+        # eso; «Con acceso» fue el primer nombre y se sigue aceptando. Una fila
+        # sin clasificar va con las restringidas: si fuera pública, lo peor
+        # que pasa es que alguien crea que no puede abrirla.
         acceso = sin_tildes(str(fila.get("Acceso") or "")).strip()
         if acceso.startswith("publico"):
             acceso = "publico"
         else:
-            if not acceso.startswith("con acceso"):
+            if not acceso.startswith(("restringido", "con acceso")):
                 sin_clasificar.append(nombre)
-            acceso = "acceso"
+            acceso = "restringido"
         fichas.append({"nombre": nombre, "glosa": detalle, "url": enlace,
                        "acceso": acceso})
     if sin_clasificar:
-        print("\nOJO: en enlaces.xlsx hay enlaces sin Público ni Con acceso en "
-              "la columna Acceso.\nSalen con los enlaces con acceso: %s\n"
-              % lista_es(sin_clasificar))
+        print("\nOJO: en enlaces.xlsx hay enlaces sin Público ni Restringido "
+              "en la columna Acceso.\nSalen con los enlaces con acceso "
+              "restringido: %s\n" % lista_es(sin_clasificar))
     return fichas
 
 
@@ -402,7 +404,7 @@ def crear_excel_enlaces():
                   "Después vuelve a correr programas/"
                   "generar_tablero_calidad_colj.py y la página se actualiza. "
                   "En Acceso escribe Público si el enlace se abre sin iniciar "
-                  "sesión, o Con acceso si pide una cuenta autorizada. Las "
+                  "sesión, o Restringido si pide una cuenta autorizada. Las "
                   "filas sin link salen marcadas como pendientes; las filas "
                   "sin nombre se ignoran.")
     hoja["A2"].font = Font(name="Calibri", size=9, color="FF83766C")
@@ -1992,7 +1994,7 @@ function fichaEnlace(e) {
 /* Dos grupos: lo que abre cualquiera y lo que pide una cuenta autorizada.
    Cada ficha va al grupo que dice la columna Acceso del Excel de enlaces. */
 function pintarEnlaces() {
-  [['enlaces-publicos', 'publico'], ['enlaces-acceso', 'acceso']]
+  [['enlaces-publicos', 'publico'], ['enlaces-restringidos', 'restringido']]
     .forEach(function (grupo) {
       var nodo = document.getElementById(grupo[0]);
       if (!nodo) return;
@@ -2472,9 +2474,9 @@ def pagina_enlaces():
   </div>
   <div class="rejilla" id="enlaces-publicos"></div>
   <div class="rotulo-seccion">
-    <h2>Enlaces con acceso</h2>
+    <h2>Enlaces con acceso restringido</h2>
   </div>
-  <div class="rejilla" id="enlaces-acceso"></div>
+  <div class="rejilla" id="enlaces-restringidos"></div>
 """
     return {"titulo": titulo, "cuerpo": cuerpo}
 
