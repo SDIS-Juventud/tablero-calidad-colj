@@ -1733,7 +1733,7 @@ tbody tr.total:hover td { background: var(--blanco); }
 
 /* ------------------------------------------- consulta por mes y localidad */
 
-/* Tres listas desplegables en fila. El rótulo va en la misma letra de los
+/* Las listas desplegables en fila. El rótulo va en la misma letra de los
    encabezados de tabla, pero en gris oscuro: el gris secundario queda en
    4,4:1 y estos nombran controles, no son bajadas. El borde del select va en
    el gris de texto y no en --neutral, que en este tablero es color de
@@ -1802,11 +1802,13 @@ tbody tr.total:hover td { background: var(--blanco); }
 
 @media (max-width: 700px) {
   /* Localidad arriba a todo el ancho; desde y hasta, que son un par, juntos
-     debajo; ordenar por a todo el ancho, para que no se corte la opción de
-     asistentes, y el botón de quitar filtros al final. Letra de 16 px para
-     que el iPhone no haga zoom al tocar. */
+     debajo; el tipo de sesión en su propia línea, porque al lado de esas dos
+     se cortaba "Extraordinarias"; ordenar por a todo el ancho, para que no
+     se corte la opción de asistentes, y el botón de quitar filtros al final.
+     Letra de 16 px para que el iPhone no haga zoom al tocar. */
   .filtros label { flex: 1 1 120px; }
-  .filtros label:first-child, .filtros label:last-of-type { flex-basis: 100%; }
+  .filtros label:first-child, .filtros label.tipo,
+  .filtros label:last-of-type { flex-basis: 100%; }
   .filtros select { min-width: 0; width: 100%; font-size: 1rem; }
   /* En el celular el mes, el tipo y algunos títulos van abreviados, y la
      tarjeta con menos margen, para que la consulta de una localidad quepa
@@ -2070,12 +2072,14 @@ function enumerar(lista) {
 
 /* Consulta bajo la tabla de periodicidad. Responde dos preguntas: qué
    sesiones tuvo una localidad, cuándo y con cuántos asistentes, y cuántos
-   COLJ hubo en un rango de meses y en qué localidades. */
+   COLJ hubo en un rango de meses y en qué localidades. Las dos se pueden
+   limitar a las sesiones ordinarias o a las extraordinarias. */
 function pintarConsulta() {
   var selLoc = document.getElementById('filtro-localidad');
   if (!selLoc) return;
   var selDesde = document.getElementById('filtro-desde');
   var selHasta = document.getElementById('filtro-hasta');
+  var selTipo = document.getElementById('filtro-tipo');
   var selOrden = document.getElementById('filtro-orden');
   var quitar = document.getElementById('quitar-filtros');
   var tabla = document.getElementById('tabla-consulta');
@@ -2094,6 +2098,10 @@ function pintarConsulta() {
   }).join('');
   selDesde.innerHTML = opciones;
   selHasta.innerHTML = opciones;
+  // El valor de cada opción es el rótulo que la sesión trae en la tabla
+  selTipo.innerHTML = '<option value="">Todas</option>' +
+    '<option value="Ordinaria">Ordinarias</option>' +
+    '<option value="Extraordinaria">Extraordinarias</option>';
   // La tabla se ordena de dos maneras que comparten el mismo estado: con la
   // lista "Ordenar por" o con un clic en el título de una columna (el segundo
   // clic invierte el orden). Todo orden que se puede pedir en la tabla está
@@ -2162,6 +2170,7 @@ function pintarConsulta() {
     selLoc.value = '';
     selDesde.value = '1';
     selHasta.value = String(nombres.length);
+    selTipo.value = '';
     orden = {id: 'localidad', asc: true};
   }
 
@@ -2172,10 +2181,17 @@ function pintarConsulta() {
       if (cambio === selHasta) { desde = hasta; selDesde.value = desde; }
       else { hasta = desde; selHasta.value = hasta; }
     }
-    var loc = selLoc.value;
+    var loc = selLoc.value, tipo = selTipo.value;
     var lista = M.sesiones.filter(function (s) {
-      return s.mes >= desde && s.mes <= hasta && (!loc || s.localidad === loc);
+      return s.mes >= desde && s.mes <= hasta && (!loc || s.localidad === loc) &&
+        (!tipo || s.tipo === tipo);
     });
+    // Con un tipo elegido, el resumen lo dice pegado a la palabra sesión:
+    // "3 sesiones extraordinarias", "sin sesión ordinaria"
+    function deTipo(cuantas) {
+      if (!tipo) return '';
+      return ' ' + tipo.toLowerCase() + (cuantas === 1 ? '' : 's');
+    }
 
     var tA = 0, tJ = 0, conSesion = {};
     lista.forEach(function (s) {
@@ -2184,7 +2200,8 @@ function pintarConsulta() {
     var n = lista.length;
     var periodo = desde === hasta ? 'en ' + nombres[desde - 1]
       : 'de ' + nombres[desde - 1] + ' a ' + nombres[hasta - 1];
-    var sesiones = '<b>' + n + (n === 1 ? ' sesión' : ' sesiones') + '</b>';
+    var sesiones = '<b>' + n + (n === 1 ? ' sesión' : ' sesiones') +
+      deTipo(n) + '</b>';
     // Promedio por sesión y no total: el total sumaba participaciones y se
     // leía como personas distintas. Va redondeado a entero porque cuenta
     // personas. Con una sola sesión van sus cifras.
@@ -2197,17 +2214,20 @@ function pintarConsulta() {
     var texto;
     if (loc) {
       texto = n ? loc + ' tuvo ' + sesiones + ' ' + periodo + cifras
-                : loc + ' no tuvo sesiones ' + periodo + '.';
+                : loc + ' no tuvo sesiones' + deTipo(2) + ' ' + periodo + '.';
     } else if (!n) {
-      texto = mayuscula(periodo) + ' no hubo sesiones.';
+      texto = mayuscula(periodo) + ' no hubo sesiones' + deTipo(2) + '.';
     } else {
       var nLoc = Object.keys(conSesion).length;
       var faltan = todas.filter(function (l) { return !conSesion[l]; });
       texto = mayuscula(periodo) + ' hubo ' + sesiones + ' en <b>' + nLoc +
         (nLoc === 1 ? ' localidad' : ' localidades') + '</b>' + cifras +
         '<span class="sin-sesion">' + (faltan.length
-          ? 'Sin sesión en ese periodo: ' + enumerar(faltan) + '.'
-          : 'Las ' + todas.length + ' localidades sesionaron en ese periodo.') +
+          ? 'Sin sesión' + deTipo(1) + ' en ese periodo: ' + enumerar(faltan) + '.'
+          : tipo
+            ? 'Las ' + todas.length + ' localidades tuvieron sesión' + deTipo(1) +
+              ' en ese periodo.'
+            : 'Las ' + todas.length + ' localidades sesionaron en ese periodo.') +
         '</span>';
     }
     document.getElementById('resumen-consulta').innerHTML = texto;
@@ -2222,21 +2242,23 @@ function pintarConsulta() {
 
     // El botón de quitar filtros solo aparece si algo cambió: así se sabe de
     // un vistazo si la tabla está completa o filtrada
-    var cambiado = loc || desde !== 1 || hasta !== nombres.length ||
+    var cambiado = loc || tipo || desde !== 1 || hasta !== nombres.length ||
       orden.id !== 'localidad' || !orden.asc;
     quitar.style.visibility = cambiado ? 'visible' : 'hidden';
 
-    // Con una sola localidad elegida, la columna de localidad sobra
-    var conLoc = !loc;
+    // Con una sola localidad elegida, la columna de localidad sobra, y con un
+    // solo tipo, la de tipo
+    var conLoc = !loc, conTipo = !tipo;
     lista.sort(function (a, b) {
       var d = comparar(orden.id, a, b);
       if (!orden.asc) d = -d;
       // Los empates se resuelven por localidad y fecha
       return d || comparar('localidad', a, b) || comparar('fecha', a, b);
     });
-    var cab = COLUMNAS.filter(function (c) {
-      return conLoc || c.id !== 'localidad';
-    }).map(function (c) {
+    var visibles = COLUMNAS.filter(function (c) {
+      return (conLoc || c.id !== 'localidad') && (conTipo || c.id !== 'tipo');
+    });
+    var cab = visibles.map(function (c) {
       var activa = c.id === orden.id;
       var flecha = flechaOrden(activa ? (orden.asc ? 'asc' : 'desc') : 'ambas');
       return '<th' + (activa ? ' aria-sort="' +
@@ -2251,20 +2273,24 @@ function pintarConsulta() {
         '<td class="sin-corte">' + s.dia +
         conCorto(' de ' + nombres[s.mes - 1], ' ' + nombres[s.mes - 1].slice(0, 3)) +
         '</td>' +
-        '<td class="sin-corte">' + conCorto(s.tipo, TIPO_CORTO[s.tipo]) + '</td>' +
+        (conTipo ? '<td class="sin-corte">' + conCorto(s.tipo, TIPO_CORTO[s.tipo]) +
+          '</td>' : '') +
         '<td>' + miles(s.asistencias) + '</td>' +
         '<td>' + miles(s.jovenes) + '</td></tr>';
     }).join('');
+    // En la fila del promedio, el rótulo va en la primera columna y las dos
+    // cifras en las últimas; las del medio quedan vacías
+    var vacias = new Array(visibles.length - 2).join('<td></td>');
     tabla.className = conLoc ? '' : 'una-localidad';
     tabla.innerHTML = '<thead><tr>' + cab + '</tr></thead><tbody>' + filas +
-      '<tr class="total"><td>Promedio</td>' + (conLoc ? '<td></td>' : '') +
-      '<td></td><td></td><td>' + (n ? pA : '') + '</td>' +
+      '<tr class="total"><td>Promedio</td>' + vacias +
+      '<td>' + (n ? pA : '') + '</td>' +
       '<td>' + (n ? pJ : '') + '</td></tr>' +
       '</tbody>';
     tabla.parentNode.style.display = n ? '' : 'none';
   }
 
-  [selLoc, selDesde, selHasta, selOrden].forEach(function (s) {
+  [selLoc, selDesde, selHasta, selTipo, selOrden].forEach(function (s) {
     s.addEventListener('change', function () { actualizar(s); });
   });
   tabla.addEventListener('click', function (e) {
@@ -2525,8 +2551,9 @@ def seccion_periodicidad():
 
   <div class="rotulo-seccion">
     <h2>Consulta por mes y localidad</h2>
-    <p>Elige una localidad, un rango de meses o las dos cosas, y cómo ordenar
-       la tabla (también con un clic en el título de cada columna). Las cifras
+    <p>Filtra por localidad, rango de meses o tipo de sesión, solos o
+       combinados, y elige cómo ordenar la tabla (también con un clic en el
+       título de cada columna). Las cifras
        de asistentes son las de la última carga de cada sesión, y el promedio
        es por sesión. El número de sesión va por fecha en cada localidad durante
        el año y no cambia al filtrar.</p>
@@ -2535,6 +2562,7 @@ def seccion_periodicidad():
     <label>Localidad <select id="filtro-localidad"></select></label>
     <label>Desde <select id="filtro-desde"></select></label>
     <label>Hasta <select id="filtro-hasta"></select></label>
+    <label class="tipo">Tipo de sesión <select id="filtro-tipo"></select></label>
     <label>Ordenar por <select id="filtro-orden"></select></label>
     <button type="button" class="quitar" id="quitar-filtros">Quitar filtros</button>
   </div>

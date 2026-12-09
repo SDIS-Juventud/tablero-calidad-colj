@@ -347,7 +347,7 @@ tbody tr.total:hover td { background: var(--blanco); }
 
 /* ------------------------------------------- consulta por mes y localidad */
 
-/* Tres listas desplegables en fila. El rótulo va en la misma letra de los
+/* Las listas desplegables en fila. El rótulo va en la misma letra de los
    encabezados de tabla, pero en gris oscuro: el gris secundario queda en
    4,4:1 y estos nombran controles, no son bajadas. El borde del select va en
    el gris de texto y no en --neutral, que en este tablero es color de
@@ -416,11 +416,13 @@ tbody tr.total:hover td { background: var(--blanco); }
 
 @media (max-width: 700px) {
   /* Localidad arriba a todo el ancho; desde y hasta, que son un par, juntos
-     debajo; ordenar por a todo el ancho, para que no se corte la opción de
-     asistentes, y el botón de quitar filtros al final. Letra de 16 px para
-     que el iPhone no haga zoom al tocar. */
+     debajo; el tipo de sesión en su propia línea, porque al lado de esas dos
+     se cortaba "Extraordinarias"; ordenar por a todo el ancho, para que no
+     se corte la opción de asistentes, y el botón de quitar filtros al final.
+     Letra de 16 px para que el iPhone no haga zoom al tocar. */
   .filtros label { flex: 1 1 120px; }
-  .filtros label:first-child, .filtros label:last-of-type { flex-basis: 100%; }
+  .filtros label:first-child, .filtros label.tipo,
+  .filtros label:last-of-type { flex-basis: 100%; }
   .filtros select { min-width: 0; width: 100%; font-size: 1rem; }
   /* En el celular el mes, el tipo y algunos títulos van abreviados, y la
      tarjeta con menos margen, para que la consulta de una localidad quepa
