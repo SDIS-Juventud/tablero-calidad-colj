@@ -259,6 +259,10 @@ def leer_enlaces():
         nombre = str(fila.get("Nombre") or "").strip()
         if not nombre or nombre.lower() == "nan":
             continue
+        # no u off apaga el enlace sin borrar la fila, vacío se muestra
+        mostrar = sin_tildes(str(fila.get("Mostrar") or "")).strip()
+        if mostrar in ("no", "off"):
+            continue
         detalle = str(fila.get("Detalle") or "").strip()
         enlace = str(fila.get("Link") or "").strip()
         if detalle.lower() == "nan":
@@ -286,6 +290,7 @@ def leer_enlaces():
 def crear_excel_enlaces():
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill, Alignment
+    from openpyxl.worksheet.datavalidation import DataValidation
 
     libro = Workbook()
     hoja = libro.active
@@ -296,16 +301,18 @@ def crear_excel_enlaces():
     hoja["A2"] = ("Edita esta hoja para agregar, quitar o corregir un enlace. "
                   "Después vuelve a correr programas/"
                   "generar_tablero_calidad_colj.py y la página se actualiza. "
-                  "En Acceso escribe Público si el enlace se abre sin iniciar "
-                  "sesión, o Restringido si pide una cuenta autorizada. Las "
-                  "filas sin link salen marcadas como pendientes; las filas "
-                  "sin nombre se ignoran.")
+                  "En Acceso elige Público si el enlace se abre sin iniciar "
+                  "sesión, o Restringido si pide una cuenta autorizada. En "
+                  "Mostrar elige No para ocultar un enlace sin borrar la fila. "
+                  "Las filas sin link salen marcadas como pendientes; las "
+                  "filas sin nombre se ignoran.")
     hoja["A2"].font = Font(name="Calibri", size=9, color="FF83766C")
     hoja["A2"].alignment = Alignment(wrap_text=True, vertical="top")
-    hoja.merge_cells("A2:D2")
-    hoja.row_dimensions[2].height = 54
+    hoja.merge_cells("A2:E2")
+    hoja.row_dimensions[2].height = 66
 
-    for i, titulo_col in enumerate(["Nombre", "Detalle", "Link", "Acceso"]):
+    for i, titulo_col in enumerate(["Nombre", "Detalle", "Link", "Acceso",
+                                    "Mostrar"]):
         celda = hoja.cell(row=4, column=i + 1, value=titulo_col)
         celda.font = Font(name="Calibri", size=10, bold=True,
                           color="FFFFFFFF")
@@ -315,10 +322,17 @@ def crear_excel_enlaces():
         hoja.cell(row=5 + j, column=2, value=detalle)
         hoja.cell(row=5 + j, column=3, value=enlace)
         hoja.cell(row=5 + j, column=4, value=acceso)
+        hoja.cell(row=5 + j, column=5, value="Sí")
+    # listas desplegables para no escribir a mano
+    for columna, opciones in (("D", '"Público,Restringido"'), ("E", '"Sí,No"')):
+        lista = DataValidation(type="list", formula1=opciones, allow_blank=True)
+        hoja.add_data_validation(lista)
+        lista.add("%s5:%s200" % (columna, columna))
     hoja.column_dimensions["A"].width = 30
     hoja.column_dimensions["B"].width = 62
     hoja.column_dimensions["C"].width = 58
     hoja.column_dimensions["D"].width = 16
+    hoja.column_dimensions["E"].width = 12
     hoja.freeze_panes = "A5"
     libro.save(EXCEL_ENLACES)
 
