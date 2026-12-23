@@ -2012,8 +2012,7 @@ def pagina_portada(ultima_carga, ultima_sesion):
 
 def pagina_estadisticas():
     titulo = """  <h1>Estadísticas generales</h1>
-  <p class="intro">Actas archivadas en las %s vigencias. Sirve para ver cómo
-     se mueve el ritmo del espacio de un año a otro.</p>
+  <p class="intro">Actas archivadas en las %s vigencias.</p>
 """ % EN_LETRA.get(len(ANIOS_SERIE), str(len(ANIOS_SERIE)))
     cabecera = "".join("\n          <th>Actas %d%s</th>"
                        % (a, "*" if a == ANIO and ABIERTO else "")
