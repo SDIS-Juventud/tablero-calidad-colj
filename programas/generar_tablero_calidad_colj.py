@@ -146,13 +146,14 @@ ORDINARIAS_EXIGIDAS = 0
 # en presencial la asistencia se firma en papel, no hay Excel que pedir
 MODALIDADES_CON_DIGITAL = {"Virtual", "Mixta"}
 
-# cargas que repiten una sesión con otra fecha, el de-duplicado por localidad y fecha no las ve
-# van a mano por marca temporal, no hay regla automática que sirva
-CARGAS_REPETIDAS = {
-    "2026-06-14 13:16:06": ("Engativá, comité 2 con fecha 23 de abril; la "
-                            "carga posterior lo corrigió al 29 de abril, que "
-                            "es la fecha del acta archivada"),
-}
+# una localidad que corrige la fecha vuelve a cargar la sesión con el mismo número y tipo
+# en 2025 y 2026 las sesiones distintas con número repetido quedaron a 23 días o más, o eran de otro tipo
+DIAS_CORRECCION = 21
+
+# cargas repetidas que la regla de corrección no ve, por ejemplo si también cambió el tipo
+# o la fecha nueva queda a tres semanas o más; van a mano por marca temporal, así:
+#     "2026-06-14 13:16:06": "comité 2 del 23 de abril, la carga nueva lo pasó al 29",
+CARGAS_REPETIDAS = {}
 
 # los dos meses del reglamento en días corridos, no es regla del decreto
 DIAS_SIN_SESIONAR_ALERTA = 61
@@ -527,6 +528,77 @@ def revisar_carga(acta, archivos, usados=None):
 
 # ------------------------------------------------------------------- datos
 
+def texto_marca(marcas):
+    return marcas.dt.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def correcciones_de_fecha(unicas):
+    """misma localidad, número y tipo con otra fecha a menos de DIAS_CORRECCION días: queda la última carga"""
+    corregidas = {}
+    for (loc, num, _), grupo in unicas.groupby(["Localidad", "Número de comité",
+                                                "Tipo"]):
+        grupo = grupo.sort_values("Marca temporal")
+        for i in range(len(grupo) - 1):
+            vieja = grupo.iloc[i]
+            despues = grupo.iloc[i + 1:]
+            dias = (despues["fecha"] - vieja["fecha"]).abs().dt.days
+            cerca = despues[(dias > 0) & (dias < DIAS_CORRECCION)]
+            if len(cerca):
+                nueva = cerca.iloc[-1]
+                corregidas[(loc, vieja["fecha"])] = {
+                    "por": (loc, nueva["fecha"]),
+                    "motivo": "%s, comité %g del %s; la carga del %s lo pasó "
+                              "al %s" % (loc, num,
+                                         vieja["fecha"].strftime("%d/%m"),
+                                         nueva["Marca temporal"].strftime("%d/%m"),
+                                         nueva["fecha"].strftime("%d/%m"))}
+    return corregidas
+
+
+def depurar_cargas(del_anio):
+    """una fila por sesión; el paso 0, el Word de cierre y el control de NotebookLM la importan para contar igual"""
+    del_anio = del_anio[~texto_marca(del_anio["Marca temporal"])
+                        .isin(CARGAS_REPETIDAS)]
+    # misma fecha cargada dos veces, quedan las cifras de la última, suele ser una corrección
+    # la fecha de reporte es la primera carga, va en datos_por_mes()
+    del_anio = del_anio.sort_values("Marca temporal")
+    unicas = del_anio.drop_duplicates(subset=["Localidad", "fecha"], keep="last")
+    # la regla va sobre la última carga de cada fecha, así un número que la localidad
+    # ya arregló en esa misma fecha no se lleva por delante otra sesión
+    corregidas = correcciones_de_fecha(unicas)
+    del_anio = del_anio[[c not in corregidas for c in
+                         zip(del_anio["Localidad"], del_anio["fecha"])]]
+    unicas = del_anio.drop_duplicates(subset=["Localidad", "fecha"], keep="last")
+    return del_anio, unicas, corregidas
+
+
+def reemplazos(del_anio):
+    """carga descartada -> carga que quedó en su lugar, None si salió por CARGAS_REPETIDAS"""
+    _, unicas, corregidas = depurar_cargas(del_anio)
+    queda = dict(zip(zip(unicas["Localidad"], unicas["fecha"]),
+                     texto_marca(unicas["Marca temporal"])))
+    salida = {}
+    for loc, fecha, marca in zip(del_anio["Localidad"], del_anio["fecha"],
+                                 texto_marca(del_anio["Marca temporal"])):
+        clave = (loc, fecha)
+        # la fecha corregida pudo corregirse otra vez, la cadena avanza siempre hacia cargas más nuevas
+        while clave in corregidas:
+            clave = corregidas[clave]["por"]
+        nueva = queda.get(clave)
+        if nueva != marca:
+            salida[marca] = nueva
+    return salida
+
+
+def avisar_correcciones(corregidas):
+    if corregidas:
+        print("\nCorrecciones de fecha: queda la última carga de cada una.")
+        for c in sorted(v["motivo"] for v in corregidas.values()):
+            print("  " + c)
+        print("Si alguna era una sesión distinta, la localidad corrige el número "
+              "en una carga nueva.\n")
+
+
 def avisar_numeros_repetidos(unicas):
     """no detiene el programa, a veces el número está mal digitado y la sesión sí es distinta"""
     avisos = []
@@ -539,9 +611,11 @@ def avisar_numeros_repetidos(unicas):
                              " y ".join(f.strftime("%d/%m") for f in fechas)))
     if avisos:
         print("\nOJO: el mismo número de comité aparece con fechas distintas.")
-        print("Puede ser una sesión cargada dos veces o un número mal escrito.")
+        print("Casi siempre es un número mal escrito, que se le pide corregir a "
+              "la localidad.")
         print("\n".join(avisos))
-        print("Si es una carga repetida, agrégala a CARGAS_REPETIDAS.\n")
+        print("Si es la misma sesión con la fecha corregida y la regla no la vio, "
+              "agrégala a CARGAS_REPETIDAS.\n")
 
 
 def datos_por_mes(del_anio, unicas, fecha_corte):
@@ -703,10 +777,9 @@ def construir():
                                  dayfirst=True)
     del_anio = df[df["fecha"].dt.year == ANIO]
 
-    marcas = del_anio["Marca temporal"].dt.strftime("%Y-%m-%d %H:%M:%S")
     # una marca sin fila es una exclusión que ya no aplica
     # se busca en todo el Excel, una marca de otro año no quiere decir que se borró
-    todas = set(df["Marca temporal"].dt.strftime("%Y-%m-%d %H:%M:%S"))
+    todas = set(texto_marca(df["Marca temporal"]))
     huerfanas = [m for m in CARGAS_REPETIDAS if m not in todas]
     if huerfanas:
         print("\nOJO: %d entrada(s) de CARGAS_REPETIDAS ya no encuentran fila "
@@ -716,12 +789,8 @@ def construir():
         print("Esa respuesta se corrigio o se borro. Si ya no hace falta, "
               "quitala de la lista.\n")
 
-    del_anio = del_anio[~marcas.isin(CARGAS_REPETIDAS)]
-
-    # misma fecha cargada dos veces, quedan las cifras de la última, suele ser una corrección
-    # la fecha de reporte es la primera carga, va en datos_por_mes()
-    del_anio = del_anio.sort_values("Marca temporal")
-    unicas = del_anio.drop_duplicates(subset=["Localidad", "fecha"], keep="last")
+    del_anio, unicas, corregidas = depurar_cargas(del_anio)
+    avisar_correcciones(corregidas)
     avisar_numeros_repetidos(unicas)
 
     fecha_corte = del_anio["fecha"].max()
