@@ -155,6 +155,19 @@ DIAS_CORRECCION = 21
 #     "2026-06-14 13:16:06": "comité 2 del 23 de abril, la carga nueva lo pasó al 29",
 CARGAS_REPETIDAS = {}
 
+# sesiones convocadas que no se hicieron por falta de quórum, lo dice su acta
+# siguen contando porque se convocaron y tienen acta, el tablero les pone una nota
+# van por localidad y fecha; las que lleguen con la pregunta del final del formulario no hace falta ponerlas
+SESIONES_SIN_QUORUM = {
+    ("Kennedy", "2026-06-26"): "el acta dice que se canceló por falta de quórum y se reprogramó",
+    ("Usaquén", "2026-11-03"): "el acta dice que no se dio inicio porque no hubo quórum",
+    ("Puente Aranda", "2026-11-27"): "acta de sesión no celebrada por falta de quórum",
+    ("Puente Aranda", "2026-12-10"): "acta de sesión no celebrada por falta de quórum",
+}
+
+# la pregunta del final del formulario, «¿La sesión se realizó?», se busca por estas palabras sin tildes
+PREGUNTA_REALIZADA = "se realizo"
+
 # los dos meses del reglamento en días corridos, no es regla del decreto
 DIAS_SIN_SESIONAR_ALERTA = 61
 
@@ -590,6 +603,28 @@ def reemplazos(del_anio):
     return salida
 
 
+def sin_quorum(unicas):
+    """verdadero en las sesiones que no se hicieron por falta de quórum, por la lista o por el formulario"""
+    claves = zip(unicas["Localidad"], unicas["fecha"].dt.strftime("%Y-%m-%d"))
+    marca = pd.Series([c in SESIONES_SIN_QUORUM for c in claves],
+                      index=unicas.index, dtype=bool)
+    pregunta = next((c for c in unicas.columns
+                     if PREGUNTA_REALIZADA in sin_tildes(c)), None)
+    if pregunta is not None:
+        respuesta = unicas[pregunta].fillna("").map(sin_tildes).str.strip()
+        marca = marca | respuesta.str.startswith("no")
+    return marca
+
+
+def avisar_sin_quorum(unicas):
+    fuera = unicas[sin_quorum(unicas)]
+    if len(fuera):
+        print("\nSesiones sin quórum: cuentan y el tablero les pone una nota.")
+        for loc, fecha in zip(fuera["Localidad"], fuera["fecha"]):
+            print("  %s, %s" % (loc, fecha_larga(fecha)))
+        print()
+
+
 def avisar_correcciones(corregidas):
     if corregidas:
         print("\nCorrecciones de fecha: queda la última carga de cada una.")
@@ -682,11 +717,12 @@ def datos_por_mes(del_anio, unicas, fecha_corte):
                  "mes": int(m),
                  "tipo": tipos.get(t, t or "Sin dato"),
                  "asistencias": int(a),
-                 "jovenes": int(j)}
-                for loc, n, f, m, t, a, j in zip(
+                 "jovenes": int(j),
+                 "sin_quorum": bool(q)}
+                for loc, n, f, m, t, a, j, q in zip(
                     lista["Localidad"], lista["numero"], lista["fecha"],
                     lista["mes"], lista["Tipo"], lista["asistencias"],
-                    lista["jovenes"])]
+                    lista["jovenes"], lista["sin_quorum"])]
 
     # el plazo solo sobre meses cerrados, en el mes abierto las tardías no han llegado
     cerradas = ses[ses["mes"] < mes_corte]
@@ -792,6 +828,8 @@ def construir():
     del_anio, unicas, corregidas = depurar_cargas(del_anio)
     avisar_correcciones(corregidas)
     avisar_numeros_repetidos(unicas)
+    avisar_sin_quorum(unicas)
+    unicas = unicas.assign(sin_quorum=sin_quorum(unicas))
 
     fecha_corte = del_anio["fecha"].max()
     corte = fecha_larga(fecha_corte)
@@ -1063,6 +1101,9 @@ def construir():
             "actas": len(propias),
             "respuestas_formulario": int((del_anio["Localidad"] == nombre).sum()),
             "sesiones_formulario": len(del_form),
+            "sin_quorum": ["%d de %s" % (f.day, MESES[f.month - 1])
+                           for f in sorted(del_form.loc[del_form["sin_quorum"],
+                                                        "fecha"])],
             "ordinarias": len(ordinarias),
             "extraordinarias": len(extraordinarias),
             "bimestres_cubiertos": len(cubiertos),
@@ -1112,6 +1153,7 @@ def construir():
         "actas": suma("actas"),
         "respuestas_formulario": suma("respuestas_formulario"),
         "sesiones_formulario": suma("sesiones_formulario"),
+        "sin_quorum": sum(len(l["sin_quorum"]) for l in localidades),
         "ordinarias": suma("ordinarias"),
         "extraordinarias": suma("extraordinarias"),
         "planillas": suma("planillas"),
@@ -1457,6 +1499,14 @@ tbody tr.total:hover td { background: var(--blanco); }
   margin-bottom: 1.6rem; max-width: 82ch;
 }
 .nota-general strong { color: var(--gris-oscuro); }
+/* aclaración debajo de una tabla, en letra chica; vacía no ocupa espacio */
+.nota-tabla {
+  font-size: 0.8rem; color: var(--gris);
+  margin: 0.5rem 0 1.6rem; max-width: 82ch;
+}
+.nota-tabla:empty { display: none; }
+/* el asterisco de la nota no agranda la fila */
+.tarjeta sup { line-height: 0; }
 
 .corte-aviso {
   font-size: 0.85rem; color: var(--gris); margin-top: 0.7rem;
@@ -1705,12 +1755,19 @@ function pintarEnlaces() {
     });
 }
 
+// cuentan como sesión porque se convocaron y tienen acta, la nota dice que no se hicieron
+function sinQuorum(n) {
+  if (!n) return '';
+  return n === 1 ? ' Una no se realizó por falta de quórum.'
+                 : ' De ellas, ' + n + ' no se realizaron por falta de quórum.';
+}
+
 function pintarPanorama() {
   var r = D.resumen;
   franja('franja-general', [
-    {v: r.sesiones_formulario, rot: 'Sesiones realizadas',
+    {v: r.sesiones_formulario, rot: 'Sesiones reportadas',
      glosa: r.ordinarias + ' ordinarias y ' + r.extraordinarias +
-            ' extraordinarias en las 20 localidades.'},
+            ' extraordinarias en las 20 localidades.' + sinQuorum(r.sin_quorum)},
     {v: r.al_dia_sesiones + ' de 20', rot: 'Localidades al día en sesiones',
      glosa: 'Hicieron las ' + r.ordinarias_exigidas +
             ' sesiones ordinarias que se esperan al corte.'}
@@ -1731,9 +1788,19 @@ function pintarPeriodicidad() {
                 : '<span class="neutro">' + l.ordinarias + '</span>') +
       '</td>' +
       '<td>' + l.extraordinarias + '</td>' +
-      '<td>' + l.sesiones_formulario + '</td>' +
+      '<td>' + l.sesiones_formulario +
+        (l.sin_quorum.length ? '<sup>*</sup>' : '') + '</td>' +
       '<td>' + silencio(l.dias_sin_sesionar) + '</td></tr>';
   }).join('');
+  var conNota = D.localidades.filter(function (l) {
+    return l.sin_quorum.length;
+  });
+  document.getElementById('nota-sin-quorum').innerHTML = conNota.length
+    ? '* El total incluye sesiones que se convocaron y no se realizaron por ' +
+      'falta de quórum, según su acta (' + conNota.map(function (l) {
+        return l.localidad + ', ' + l.sin_quorum.join(' y ');
+      }).join('; ') + '). Se cuentan porque se convocaron y tienen acta.'
+    : '';
   var r = D.resumen;
   document.getElementById('tabla-periodicidad').innerHTML = filas +
     '<tr class="total"><td>Total</td><td></td>' +
@@ -1937,7 +2004,7 @@ function pintarConsulta() {
         '<td>' + s.numero + '</td>' +
         '<td class="sin-corte">' + s.dia +
         conCorto(' de ' + nombres[s.mes - 1], ' ' + nombres[s.mes - 1].slice(0, 3)) +
-        '</td>' +
+        (s.sin_quorum ? '<sup>*</sup>' : '') + '</td>' +
         (conTipo ? '<td class="sin-corte">' + conCorto(s.tipo, TIPO_CORTO[s.tipo]) +
           '</td>' : '') +
         '<td>' + miles(s.asistencias) + '</td>' +
@@ -1951,6 +2018,10 @@ function pintarConsulta() {
       '<td>' + (n ? pJ : '') + '</td></tr>' +
       '</tbody>';
     tabla.parentNode.style.display = n ? '' : 'none';
+    document.getElementById('nota-consulta-quorum').innerHTML =
+      lista.some(function (s) { return s.sin_quorum; })
+        ? '* Sesión convocada que no se realizó por falta de quórum, según su acta.'
+        : '';
   }
 
   [selLoc, selDesde, selHasta, selTipo, selOrden].forEach(function (s) {
@@ -2180,6 +2251,7 @@ def seccion_periodicidad():
       <tbody id="tabla-periodicidad"></tbody>
     </table>
   </div>
+  <p class="nota-tabla" id="nota-sin-quorum"></p>
 
   <div class="rotulo-seccion">
     <h2>Consulta por mes y localidad</h2>
@@ -2202,6 +2274,7 @@ def seccion_periodicidad():
   <div class="tarjeta tabla-ancha tabla-consulta">
     <table id="tabla-consulta"></table>
   </div>
+  <p class="nota-tabla" id="nota-consulta-quorum"></p>
 """
     return rotulo + cuerpo
 
@@ -2259,10 +2332,11 @@ def guardar_anios_cerrados():
 
 
 # lista de lo que sí se publica, así una cifra nueva no llega al sitio por descuido
-RESUMEN_PUBLICO = ["sesiones_formulario", "ordinarias", "extraordinarias",
-                   "al_dia_sesiones", "en_silencio", "dias_alerta",
-                   "ordinarias_exigidas"]
-LOCALIDAD_PUBLICA = ["localidad", "sesiones_formulario", "ordinarias",
+RESUMEN_PUBLICO = ["sesiones_formulario", "sin_quorum", "ordinarias",
+                   "extraordinarias", "al_dia_sesiones", "en_silencio",
+                   "dias_alerta", "ordinarias_exigidas"]
+LOCALIDAD_PUBLICA = ["localidad", "sesiones_formulario", "sin_quorum",
+                     "ordinarias",
                      "extraordinarias", "bimestres_con_ordinaria",
                      "bimestres_exigidos", "ordinarias_exigidas",
                      "faltan_ordinarias", "dias_sin_sesionar"]

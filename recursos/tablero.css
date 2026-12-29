@@ -273,6 +273,14 @@ tbody tr.total:hover td { background: var(--blanco); }
   margin-bottom: 1.6rem; max-width: 82ch;
 }
 .nota-general strong { color: var(--gris-oscuro); }
+/* aclaración debajo de una tabla, en letra chica; vacía no ocupa espacio */
+.nota-tabla {
+  font-size: 0.8rem; color: var(--gris);
+  margin: 0.5rem 0 1.6rem; max-width: 82ch;
+}
+.nota-tabla:empty { display: none; }
+/* el asterisco de la nota no agranda la fila */
+.tarjeta sup { line-height: 0; }
 
 .corte-aviso {
   font-size: 0.85rem; color: var(--gris); margin-top: 0.7rem;

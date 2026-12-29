@@ -138,12 +138,19 @@ function pintarEnlaces() {
     });
 }
 
+// cuentan como sesión porque se convocaron y tienen acta, la nota dice que no se hicieron
+function sinQuorum(n) {
+  if (!n) return '';
+  return n === 1 ? ' Una no se realizó por falta de quórum.'
+                 : ' De ellas, ' + n + ' no se realizaron por falta de quórum.';
+}
+
 function pintarPanorama() {
   var r = D.resumen;
   franja('franja-general', [
-    {v: r.sesiones_formulario, rot: 'Sesiones realizadas',
+    {v: r.sesiones_formulario, rot: 'Sesiones reportadas',
      glosa: r.ordinarias + ' ordinarias y ' + r.extraordinarias +
-            ' extraordinarias en las 20 localidades.'},
+            ' extraordinarias en las 20 localidades.' + sinQuorum(r.sin_quorum)},
     {v: r.al_dia_sesiones + ' de 20', rot: 'Localidades al día en sesiones',
      glosa: 'Hicieron las ' + r.ordinarias_exigidas +
             ' sesiones ordinarias que se esperan al corte.'}
@@ -164,9 +171,19 @@ function pintarPeriodicidad() {
                 : '<span class="neutro">' + l.ordinarias + '</span>') +
       '</td>' +
       '<td>' + l.extraordinarias + '</td>' +
-      '<td>' + l.sesiones_formulario + '</td>' +
+      '<td>' + l.sesiones_formulario +
+        (l.sin_quorum.length ? '<sup>*</sup>' : '') + '</td>' +
       '<td>' + silencio(l.dias_sin_sesionar) + '</td></tr>';
   }).join('');
+  var conNota = D.localidades.filter(function (l) {
+    return l.sin_quorum.length;
+  });
+  document.getElementById('nota-sin-quorum').innerHTML = conNota.length
+    ? '* El total incluye sesiones que se convocaron y no se realizaron por ' +
+      'falta de quórum, según su acta (' + conNota.map(function (l) {
+        return l.localidad + ', ' + l.sin_quorum.join(' y ');
+      }).join('; ') + '). Se cuentan porque se convocaron y tienen acta.'
+    : '';
   var r = D.resumen;
   document.getElementById('tabla-periodicidad').innerHTML = filas +
     '<tr class="total"><td>Total</td><td></td>' +
@@ -370,7 +387,7 @@ function pintarConsulta() {
         '<td>' + s.numero + '</td>' +
         '<td class="sin-corte">' + s.dia +
         conCorto(' de ' + nombres[s.mes - 1], ' ' + nombres[s.mes - 1].slice(0, 3)) +
-        '</td>' +
+        (s.sin_quorum ? '<sup>*</sup>' : '') + '</td>' +
         (conTipo ? '<td class="sin-corte">' + conCorto(s.tipo, TIPO_CORTO[s.tipo]) +
           '</td>' : '') +
         '<td>' + miles(s.asistencias) + '</td>' +
@@ -384,6 +401,10 @@ function pintarConsulta() {
       '<td>' + (n ? pJ : '') + '</td></tr>' +
       '</tbody>';
     tabla.parentNode.style.display = n ? '' : 'none';
+    document.getElementById('nota-consulta-quorum').innerHTML =
+      lista.some(function (s) { return s.sin_quorum; })
+        ? '* Sesión convocada que no se realizó por falta de quórum, según su acta.'
+        : '';
   }
 
   [selLoc, selDesde, selHasta, selTipo, selOrden].forEach(function (s) {
