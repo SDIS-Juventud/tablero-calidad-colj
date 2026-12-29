@@ -159,7 +159,9 @@ CARGAS_REPETIDAS = {}
 # siguen contando porque se convocaron y tienen acta, el tablero les pone una nota
 # van por localidad y fecha; las que lleguen con la pregunta del final del formulario no hace falta ponerlas
 SESIONES_SIN_QUORUM = {
+    ("Barrios Unidos", "2026-03-26"): "el acta dice que sin quórum se dio por finalizado el encuentro",
     ("Kennedy", "2026-06-26"): "el acta dice que se canceló por falta de quórum y se reprogramó",
+    ("Usaquén", "2026-10-20"): "el acta dice que no se pudo dar inicio sin quórum y se reprogramó",
     ("Usaquén", "2026-11-03"): "el acta dice que no se dio inicio porque no hubo quórum",
     ("Puente Aranda", "2026-11-27"): "acta de sesión no celebrada por falta de quórum",
     ("Puente Aranda", "2026-12-10"): "acta de sesión no celebrada por falta de quórum",
@@ -1769,7 +1771,7 @@ function pintarPanorama() {
      glosa: r.ordinarias + ' ordinarias y ' + r.extraordinarias +
             ' extraordinarias en las 20 localidades.' + sinQuorum(r.sin_quorum)},
     {v: r.al_dia_sesiones + ' de 20', rot: 'Localidades al día en sesiones',
-     glosa: 'Hicieron las ' + r.ordinarias_exigidas +
+     glosa: 'Reportaron las ' + r.ordinarias_exigidas +
             ' sesiones ordinarias que se esperan al corte.'}
   ]);
 }
@@ -1797,7 +1799,7 @@ function pintarPeriodicidad() {
   });
   document.getElementById('nota-sin-quorum').innerHTML = conNota.length
     ? '* El total incluye sesiones que se convocaron y no se realizaron por ' +
-      'falta de quórum, según su acta (' + conNota.map(function (l) {
+      'falta de quórum, según sus actas (' + conNota.map(function (l) {
         return l.localidad + ', ' + l.sin_quorum.join(' y ');
       }).join('; ') + '). Se cuentan porque se convocaron y tienen acta.'
     : '';

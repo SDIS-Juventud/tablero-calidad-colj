@@ -152,7 +152,7 @@ function pintarPanorama() {
      glosa: r.ordinarias + ' ordinarias y ' + r.extraordinarias +
             ' extraordinarias en las 20 localidades.' + sinQuorum(r.sin_quorum)},
     {v: r.al_dia_sesiones + ' de 20', rot: 'Localidades al día en sesiones',
-     glosa: 'Hicieron las ' + r.ordinarias_exigidas +
+     glosa: 'Reportaron las ' + r.ordinarias_exigidas +
             ' sesiones ordinarias que se esperan al corte.'}
   ]);
 }
@@ -180,7 +180,7 @@ function pintarPeriodicidad() {
   });
   document.getElementById('nota-sin-quorum').innerHTML = conNota.length
     ? '* El total incluye sesiones que se convocaron y no se realizaron por ' +
-      'falta de quórum, según su acta (' + conNota.map(function (l) {
+      'falta de quórum, según sus actas (' + conNota.map(function (l) {
         return l.localidad + ', ' + l.sin_quorum.join(' y ');
       }).join('; ') + '). Se cuentan porque se convocaron y tienen acta.'
     : '';
