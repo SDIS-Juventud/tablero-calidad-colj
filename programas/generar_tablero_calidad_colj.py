@@ -1751,9 +1751,17 @@ function pintarEnlaces() {
     .forEach(function (grupo) {
       var nodo = document.getElementById(grupo[0]);
       if (!nodo) return;
-      nodo.innerHTML = D.enlaces.filter(function (e) {
+      var fichas = D.enlaces.filter(function (e) {
         return e.acceso === grupo[1];
-      }).map(fichaEnlace).join('');
+      });
+      nodo.innerHTML = fichas.map(fichaEnlace).join('');
+      // un grupo sin enlaces se esconde con su título, para no dejar un rótulo solo
+      var rotulo = nodo.previousElementSibling;
+      var visible = fichas.length ? '' : 'none';
+      nodo.style.display = visible;
+      if (rotulo && rotulo.classList.contains('rotulo-seccion')) {
+        rotulo.style.display = visible;
+      }
     });
 }
 
